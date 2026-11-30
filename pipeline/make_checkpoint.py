@@ -178,6 +178,7 @@ def write_checkpoint(subhalos_reg, reg, args, redshift, out_path, log):
         'SEEDFC':    args.seed_fcolour,
         'ALPPROXY':  ALPHA_PROXY,
         'COLPROXY':  COLOUR_PROXY,
+        'SCATRNG':   'numpy-seeded',   # scatter deviates: default_rng((SEEDFC, OBS_SEED))
         'MIN_VPEAK': args.min_vpeak,
         'NNVPEAK':   args.n_neigh_vpeak,
         'SNAPIDX':   args.snapshot_index,
@@ -270,6 +271,7 @@ def main():
         plot=args.plot,
         alpha_proxy=ALPHA_PROXY,
         colour_proxy=COLOUR_PROXY,
+        scatter_seed=(args.seed_fcolour, args.obs_seed),
     )
 
     subhalos = mc.filter_table_staged(

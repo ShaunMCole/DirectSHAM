@@ -65,6 +65,14 @@ The lightcone has **not yet been rebuilt** for the current default model
 4. Set up the environment (see *Computing environment*) and run the pipeline
    with `run_pipeline.sh` (see *Typical workflow*).
 
+**Reproducibility:** the Vpeak-scatter deviates are drawn from
+`np.random.default_rng((seed_fcolour, obs_seed))`, so rebuilding a model gives
+an identical checkpoint, and different observer seeds get independent scatter
+realisations. Checkpoints made before 30 Nov 2026 used numba's per-thread RNG
+inside a parallel loop and are independent, unrepeatable realisations
+(statistically equivalent). Colour matching in `make_mock.py` is deterministic
+given the checkpoint.
+
 **Cost:** each model requires a full checkpoint (~35 min on a 400 GB compute
 node for Uchuu), a mock (~minutes, login node) and clustering. The checkpoint
 step dominates and must be rerun whenever a scatter parameter, the observer
@@ -264,8 +272,8 @@ The colour proxy is selected with the environment variable
 every script agrees on the model directory; `Halfmass_Scale` adds the suffix
 `_hm`. `run_pipeline.sh --colour_proxy Halfmass_Scale` sets it for you; for
 other scripts `export DIRECTSHAM_COLOUR_PROXY=Halfmass_Scale` first. The α_v
-term always uses `Mpeak_Scale`, so changing the colour proxy leaves the
-luminosity clustering bit-identical. The checkpoint header records both
+term always uses `Mpeak_Scale`, so changing the colour proxy (or σ_col) leaves
+the Vpeak scatter, and hence the luminosity clustering, bit-identical. The checkpoint header records both
 proxies (`ALPPROXY`, `COLPROXY`).
 
 ## Standard magnitude-limited samples

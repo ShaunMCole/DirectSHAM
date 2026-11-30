@@ -164,21 +164,26 @@ def apply_log_scatter(x, sigma=None, sig_lgv_ref=None, sig_lgv_slope=None,
 
 @njit(parallel=True)
 def _apply_scatter_parallel(x, sig_lgv_ref, sig_lgv_slope, lgv_pivot,
-                             alpha_v, f_col_proxy, sigma_min, seed):
+                             alpha_v, f_col_proxy, sigma_min, eta):
     """
     Parallel version of apply_log_scatter for the Vpeak-dependent case
     with optional assembly-history boost (alpha_v).
-    Uses numba's built-in random.gauss for thread-safe per-element RNG.
+
+    eta : float32 array of unit Gaussian deviates, one per element, drawn by
+    the caller from a seeded numpy Generator. Drawing them outside numba makes
+    the scatter reproducible: numba's per-thread RNG streams inside prange
+    cannot be seeded deterministically (np.random.seed inside a parallel
+    function seeds only the calling thread), so before Nov 30 2026 every
+    checkpoint was an independent, unrepeatable scatter realisation.
     """
     n   = len(x)
     out = np.empty(n, dtype=np.float32)
-    np.random.seed(seed)
     for i in prange(n):
         log_xi  = np.log10(np.float64(x[i]))
         sigma_i = sig_lgv_ref + sig_lgv_slope * (log_xi - lgv_pivot)
         if sigma_i < 0.0:
             sigma_i = 0.0
-        eta_i = np.random.normal(0.0, 1.0)
+        eta_i = np.float64(eta[i])
         if alpha_v != 0.0:
             x_col_i = np.sqrt(3.0) * (1.0 - 2.0 * np.float64(f_col_proxy[i]))
             denom   = sigma_i if sigma_i > sigma_min else sigma_min
@@ -829,7 +834,14 @@ def compute_frac_local(z, N_neigh):
 def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
                       lgv_pivot=2.6, f_colour=0.0, seed_fcolour=42,
                       alpha_v=0.0, plot=False, nthreads=16,
-                      alpha_proxy='Mpeak_Scale', colour_proxy='Mpeak_Scale'):
+                      alpha_proxy='Mpeak_Scale', colour_proxy='Mpeak_Scale',
+                      scatter_seed=None):
+    """
+    scatter_seed : int or sequence of ints passed to np.random.default_rng for
+        the Vpeak-scatter deviates. Callers pass (seed_fcolour, obs_seed) so
+        that a model is exactly reproducible while different observer seeds
+        get independent scatter realisations. Default: seed_fcolour.
+    """
 
     nsub = len(subhalos)
     scatter_on = (sig_lgv_ref > 0.0 or sig_lgv_slope != 0.0)
@@ -893,6 +905,10 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
         SIGMA_MIN = np.float64(0.035)
         f_proxy = np.asarray(subhalos['FracZpeak'], dtype=np.float32) \
                   if alpha_v != 0.0 else np.zeros(nsub, dtype=np.float32)
+        sseed = scatter_seed if scatter_seed is not None else seed_fcolour
+        rng_sc = np.random.default_rng(sseed)
+        eta = rng_sc.standard_normal(nsub, dtype=np.float32)
+        log.info(f"Scatter deviates drawn with seed {sseed}")
         subhalos['Vpeak'] = _apply_scatter_parallel(
             np.asarray(subhalos['Vpeak'], dtype=np.float32),
             np.float64(sig_lgv_ref),
@@ -901,9 +917,9 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
             np.float64(alpha_v),
             f_proxy,
             SIGMA_MIN,
-            np.int64(seed_fcolour),
+            eta,
         )
-        del f_proxy
+        del f_proxy, eta
         if plot:
             vpeak_new = subhalos['Vpeak'][idx].copy()  # grab sample BEFORE sort
 
@@ -1284,9 +1300,6 @@ def abundance_match_subhalos_to_randoms(
         
         #  code to do secondary matching
 
-        rng = np.random.default_rng()
-        f_test = rng.random(len(sub_idx_valid))
-        
         colour = (ran_gp - ran_rp).astype(np.float32)
         fracz = subhalos['FracZpeak'][sub_idx_valid]
 
@@ -1372,11 +1385,11 @@ def abundance_match_subhalos_to_randoms(
 
 
 # Returns the fraction of sky in a defined mask and optionally a set of random RAs and DECs within it
-def generate_randoms_in_mask(usemask=True,fsky_only=False,nr=10_000_000,tiles_file=None,reg=None,RAmin=None,RAmax=None,DECmin=None,DECmax=None):
+def generate_randoms_in_mask(usemask=True,fsky_only=False,nr=10_000_000,tiles_file=None,reg=None,RAmin=None,RAmax=None,DECmin=None,DECmax=None,seed=None):
 
     if usemask:
         tiles = fitsio.read(tiles_file) #read the official tiles/mask file
-        rng = np.random.default_rng()
+        rng = np.random.default_rng(seed)
 
         ra_chunks = []
         dec_chunks = []
@@ -1429,7 +1442,7 @@ def generate_randoms_in_mask(usemask=True,fsky_only=False,nr=10_000_000,tiles_fi
     else:
         if ~fsky_only:
             # Generate RA and DEC that are randomly uniformly distributed within the specified RA and DEC limits
-            rng = np.random.default_rng()
+            rng = np.random.default_rng(seed)
             ra_out=RAmin+(RAmax-RAmin)*rng.random(nr) #uniform in RA
             sindecmin= np.sin(np.deg2rad(DECmin))
             sindecmax= np.sin(np.deg2rad(DECmax))

@@ -205,6 +205,7 @@ def make_formock_randoms(randoms, paths, args, log):
         tiles_file=str(TILES_FILE),
         reg=args.reg,
         RAmin=None, RAmax=None, DECmin=None, DECmax=None,
+        seed={'N': 101, 'S': 102}.get(args.reg),
     )
     randoms['RA']  = ra_new
     randoms['DEC'] = dec_new

@@ -54,6 +54,8 @@ from config import (
     DEFAULT_F_COLOUR,
     DEFAULT_ALPHA,
     DEFAULT_SEED_FCOLOUR,
+    ALPHA_PROXY,
+    COLOUR_PROXY,
     MIN_VPEAK,
     N_NEIGH_VPEAK,
     LBOX,
@@ -264,7 +266,11 @@ def main():
         lgv_pivot=args.lgv_pivot,
         f_colour=args.f_colour,
         seed_fcolour=args.seed_fcolour,
+        alpha_v=DEFAULT_ALPHA,          # previously omitted -> lightcone had alpha_v=0
         plot=args.plot,
+        alpha_proxy=ALPHA_PROXY,
+        colour_proxy=COLOUR_PROXY,
+        scatter_seed=(args.seed_fcolour, 0, args.snapshot),
     )
 
     subhalos = mc.filter_table_staged(
