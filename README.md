@@ -266,6 +266,7 @@ subhaloes with smaller FracZpeak. Two Consistent Trees columns can serve as the 
 |--------|---------|-----------|
 | `Mpeak_Scale` | scale factor at which Mpeak was reached | ≈ infall time for satellites; equals the snapshot scale factor for still-growing centrals (≈50–70% of centrals tie). Acts largely as a satellite flag: satellites are mostly assigned the reddest colours |
 | `Halfmass_Scale` | scale factor at which the main progenitor first reached 0.5 Mpeak | formation time; continuous for centrals and satellites (conventional age matching) |
+| `Starve_Scale` | derived: min(`Halfmass_Scale`, `Mpeak_Scale`) | formation time for growing centrals; earlier of formation and infall for satellites (cf. Hearin & Watson 2013 z_starve, without the characteristic-mass term). Dir suffix `_st` |
 
 The colour proxy is selected with the environment variable
 `DIRECTSHAM_COLOUR_PROXY` (default `Mpeak_Scale`), read by `config.py` so that

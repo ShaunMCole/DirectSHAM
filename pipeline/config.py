@@ -138,6 +138,10 @@ SNAPSHOT_INDEX = 45       # Snapshot used for cut-sky mocks (z ≈ 0.19)
 #                    satellites; equals the snapshot scale for growing centrals)
 #   Halfmass_Scale — scale factor at which the main progenitor first reached
 #                    0.5*Mpeak (formation time; age matching)
+#   Starve_Scale   — derived, min(Halfmass_Scale, Mpeak_Scale): formation time
+#                    for growing centrals, the earlier of formation and infall
+#                    for satellites (cf. Hearin & Watson 2013 z_starve, without
+#                    the characteristic-mass term)
 # ALPHA_PROXY feeds the alpha_v term of the Vpeak scatter (pre-scatter FracZpeak);
 # COLOUR_PROXY drives the colour assignment (post-scatter FracZpeak).
 # COLOUR_PROXY is selected with the environment variable DIRECTSHAM_COLOUR_PROXY
@@ -145,7 +149,7 @@ SNAPSHOT_INDEX = 45       # Snapshot used for cut-sky mocks (z ≈ 0.19)
 # model directory. Non-default proxies add a tag to the model directory name.
 ALPHA_PROXY  = "Mpeak_Scale"
 COLOUR_PROXY = os.environ.get("DIRECTSHAM_COLOUR_PROXY", "Mpeak_Scale")
-COLOUR_PROXY_TAGS = {"Mpeak_Scale": "", "Halfmass_Scale": "_hm"}
+COLOUR_PROXY_TAGS = {"Mpeak_Scale": "", "Halfmass_Scale": "_hm", "Starve_Scale": "_st"}
 if COLOUR_PROXY not in COLOUR_PROXY_TAGS:
     raise ValueError(f"DIRECTSHAM_COLOUR_PROXY={COLOUR_PROXY!r}; "
                      f"must be one of {list(COLOUR_PROXY_TAGS)}")
@@ -155,7 +159,7 @@ UCHUU_COLUMNS = (
     "id", "pid", "upid", "Mvir_all", "Vpeak",
     "x", "y", "z", "vx", "vy", "vz",
     "Mpeak_Scale",
-) + (("Halfmass_Scale",) if COLOUR_PROXY == "Halfmass_Scale" else ())
+) + (("Halfmass_Scale",) if COLOUR_PROXY in ("Halfmass_Scale", "Starve_Scale") else ())
 
 # Minimum log10(Mvir_all / [Msun/h]) when reading Uchuu files.
 MIN_LOG_MVIR = 9.0

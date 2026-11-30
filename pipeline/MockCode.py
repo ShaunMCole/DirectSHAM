@@ -831,6 +831,15 @@ def compute_frac_local(z, N_neigh):
 #iii) Add scatter to Vpeak and sort again (index only)
 # iv) Trim the catalogue by applying a tailored Vpeak(z) threshold
 # v) Store sort index in subhalos['sort_idx'] for use at write time
+def _proxy_values(subhalos, name):
+    """Return the assembly-history proxy array for column name `name`.
+    'Starve_Scale' is derived: min(Halfmass_Scale, Mpeak_Scale)."""
+    if name == 'Starve_Scale':
+        return np.minimum(np.asarray(subhalos['Halfmass_Scale']),
+                          np.asarray(subhalos['Mpeak_Scale']))
+    return np.asarray(subhalos[name])
+
+
 def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
                       lgv_pivot=2.6, f_colour=0.0, seed_fcolour=42,
                       alpha_v=0.0, plot=False, nthreads=16,
@@ -871,7 +880,7 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # when f_colour = 0). With scatter off, this FracZpeak is the final one
     # used for colour, so it uses colour_proxy and f_colour.
     first_proxy = alpha_proxy if scatter_on else colour_proxy
-    mps_raw = np.asarray(subhalos[first_proxy])[idx1]  # reorder proxy by idx1
+    mps_raw = _proxy_values(subhalos, first_proxy)[idx1]  # reorder proxy by idx1
     rng_fc = np.random.default_rng(seed_fcolour)
     if (not scatter_on) and f_colour > 0.0:
         noise = rng_fc.standard_normal(len(mps_raw)).astype(np.float32) * np.float32(f_colour)
@@ -987,7 +996,7 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # ------------------------------------------------------------------
     if sig_lgv_ref > 0.0 or sig_lgv_slope != 0.0:
         start_time = time.time()
-        mps_raw2 = np.asarray(subhalos[colour_proxy])[idx2]
+        mps_raw2 = _proxy_values(subhalos, colour_proxy)[idx2]
         rng_fc2 = np.random.default_rng(seed_fcolour + 1)
         if f_colour > 0.0:
             noise2 = rng_fc2.standard_normal(len(mps_raw2)).astype(np.float32) * np.float32(f_colour)
