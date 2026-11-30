@@ -40,13 +40,15 @@ The lightcone has **not yet been rebuilt** for the current default model
 
 ## Getting started (new users / new simulations)
 
-1. Clone the repository into your home directory and create the K-correction
-   symlink used by `MockCode.py`:
+1. Clone the repository into your home directory:
    ```bash
    git clone https://github.com/ShaunMCole/DirectSHAM.git ~/DirectSHAM
-   cd ~/DirectSHAM/pipeline
-   ln -s /global/cfs/cdirs/desi/users/smcole/DirectSHAM/kcorr_data data
    ```
+   The K-correction and colour look-up files used by `MockCode.py` are reached
+   through `pipeline/data`, a symlink tracked in the repository that points to
+   `/global/cfs/cdirs/desi/users/smcole/DirectSHAM/kcorr_data` (readable by
+   group `desi`). Copy that directory and repoint the symlink only if you need
+   your own version.
 2. Edit `pipeline/config.py`. Everything machine-, data- or simulation-specific
    lives there. At minimum:
    - `DATA_DIR` / `DATA_DATE` — **must point to a directory you can write to**;
