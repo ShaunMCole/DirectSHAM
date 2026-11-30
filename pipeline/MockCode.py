@@ -128,7 +128,8 @@ def apply_log_scatter(x, sigma=None, sig_lgv_ref=None, sig_lgv_slope=None,
       boost is suppressed as SIGMA_MIN/sigma_v, so luminous samples are
       minimally affected. SIGMA_MIN = 0.035 is hardwired to the median
       sigma_v of the faintest sample (Mr < -17.5).
-      Early-forming haloes (small f_col_proxy, large Mpeak_Scale) have
+      Early haloes (small f_col_proxy, i.e. small Mpeak_Scale: early peak,
+      which for satellites means early infall) have
       x_col > 0 and therefore receive a positive boost to their scattered
       Vpeak, so they are preferentially matched to brighter galaxies.
     """
