@@ -850,10 +850,12 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     start_time = time.time()
     mps_raw = np.asarray(subhalos['Mpeak_Scale'])[idx1]  # reorder Mpeak_Scale by idx1
     rng_fc = np.random.default_rng(seed_fcolour)
-    if f_colour > 0.0:
-        noise = rng_fc.standard_normal(len(mps_raw)).astype(np.float32) * np.float32(f_colour)
-    else:
-        noise = (rng_fc.random(len(mps_raw)).astype(np.float32) - 0.5) * np.float32(0.01)
+    # Pre-scatter FracZpeak feeds only the alpha_v term of the Vpeak scatter.
+    # f_colour (sigma_col) is deliberately NOT applied here, so that changing
+    # sigma_col alters only the colour assignment and leaves the luminosity
+    # clustering unchanged. Only the tiny tie-breaking noise is added (this is
+    # identical to the previous behaviour when f_colour = 0).
+    noise = (rng_fc.random(len(mps_raw)).astype(np.float32) - 0.5) * np.float32(0.01)
     np.log10(mps_raw, out=mps_raw)
     mps_raw += noise
     del noise
@@ -955,6 +957,8 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # on the post-scatter ordering (idx2) restores uniformity at each
     # post-scatter Vpeak and decouples the colour assignment from the
     # scatter, ensuring the colour distribution is independent of alpha.
+    # f_colour (sigma_col) noise is applied ONLY here, so it affects the
+    # colour assignment but not the Vpeak scatter.
     # ------------------------------------------------------------------
     if sig_lgv_ref > 0.0 or sig_lgv_slope != 0.0:
         start_time = time.time()
