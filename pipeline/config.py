@@ -9,6 +9,7 @@ To adapt the pipeline to a new data release or a different machine,
 edit this file only.
 """
 
+import os
 from pathlib import Path
 from astropy.cosmology import FlatLambdaCDM
 
@@ -132,11 +133,29 @@ FRAC_BOX       = 0.8      # Sphere radius = FRAC_BOX * LBOX
 SNAPSHOT_INDEX = 45       # Snapshot used for cut-sky mocks (z ≈ 0.19)
 
 # Columns to read from the Uchuu hdf5 files.
+# Assembly-history proxies (Consistent Trees columns):
+#   Mpeak_Scale    — scale factor at which Mpeak was reached (≈ infall time for
+#                    satellites; equals the snapshot scale for growing centrals)
+#   Halfmass_Scale — scale factor at which the main progenitor first reached
+#                    0.5*Mpeak (formation time; age matching)
+# ALPHA_PROXY feeds the alpha_v term of the Vpeak scatter (pre-scatter FracZpeak);
+# COLOUR_PROXY drives the colour assignment (post-scatter FracZpeak).
+# COLOUR_PROXY is selected with the environment variable DIRECTSHAM_COLOUR_PROXY
+# so that every script (checkpoint, mock, clustering, plots) agrees on the
+# model directory. Non-default proxies add a tag to the model directory name.
+ALPHA_PROXY  = "Mpeak_Scale"
+COLOUR_PROXY = os.environ.get("DIRECTSHAM_COLOUR_PROXY", "Mpeak_Scale")
+COLOUR_PROXY_TAGS = {"Mpeak_Scale": "", "Halfmass_Scale": "_hm"}
+if COLOUR_PROXY not in COLOUR_PROXY_TAGS:
+    raise ValueError(f"DIRECTSHAM_COLOUR_PROXY={COLOUR_PROXY!r}; "
+                     f"must be one of {list(COLOUR_PROXY_TAGS)}")
+COLOUR_PROXY_TAG = COLOUR_PROXY_TAGS[COLOUR_PROXY]
+
 UCHUU_COLUMNS = (
     "id", "pid", "upid", "Mvir_all", "Vpeak",
     "x", "y", "z", "vx", "vy", "vz",
     "Mpeak_Scale",
-)
+) + (("Halfmass_Scale",) if COLOUR_PROXY == "Halfmass_Scale" else ())
 
 # Minimum log10(Mvir_all / [Msun/h]) when reading Uchuu files.
 MIN_LOG_MVIR = 9.0
@@ -163,7 +182,7 @@ NMULT_DOWNSAMPLE_SEED = 12345
 DEFAULT_SIG_LGV_REF   = 0.24   # Nov 27 2026: was 0.18 (CWR / 16thNov fiducial)
 DEFAULT_SIG_LGV_SLOPE = 0.42   # Nov 27 2026: was 0.30; sigma_v held at ~0.035 at log10(Vpeak)=2.12
 DEFAULT_LGV_PIVOT     = 2.6   # log10(Vpeak/[km/s]) pivot point
-DEFAULT_F_COLOUR      = 0.0   # Gaussian scatter in log10(Mpeak_Scale) for assembly-bias colour assignment
+DEFAULT_F_COLOUR      = 0.0   # Gaussian scatter (sigma_col) in log10(COLOUR_PROXY) for assembly-bias colour assignment
 DEFAULT_ALPHA         = 0.02  # Assembly-history scatter amplitude (luminosity-dependent suppression, SIGMA_MIN=0.035 hardwired)
 DEFAULT_SEED_FCOLOUR  = 42    # RNG seed for f_colour noise
 DEFAULT_OBS_SEED = 0       # Observer position seed (0 = box centre)
@@ -191,7 +210,8 @@ NLUM_DIR_TEMPLATE = "N_neigh_lum{n_neigh_lum:d}"
 # Model directory name — all files for one scatter realisation live here,
 # under the N_neigh_lum directory.
 # e.g. DATA_DATE_DIR / "N_neigh_lum50" / "seed000_sig_lgv0.24_0.42_fc0.00_al0.02/"
-MODEL_DIR_TEMPLATE = "seed{obs_seed:03d}_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slope:.2f}_fc{f_colour:.2f}_al{alpha:.2f}"
+MODEL_DIR_TEMPLATE = ("seed{obs_seed:03d}_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slope:.2f}"
+                      "_fc{f_colour:.2f}_al{alpha:.2f}" + COLOUR_PROXY_TAG)
 
 
 

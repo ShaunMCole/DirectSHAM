@@ -16,6 +16,7 @@
 #   bash run_pipeline.sh --sig_lgv_ref 0.21 --sig_lgv_slope 0.36
 #   bash run_pipeline.sh --sig_lgv_ref 0.21 --sig_lgv_slope 0.36 --stage mock
 #   bash run_pipeline.sh --sig_lgv_ref 0.21 --sig_lgv_slope 0.36 --stage clustering
+#   bash run_pipeline.sh --colour_proxy Halfmass_Scale --stage checkpoint   # dir tag _hm
 #
 # Output: $DATA_DIR/<DATA_DATE>/N_neigh_lum50/
 #           seed{OBS_SEED}_sig_lgv{REF}_{SLOPE}_fc{F_COLOUR}_al{ALPHA}/
@@ -35,6 +36,7 @@ SIG_LGV_SLOPE=0.42
 F_COLOUR=0.00
 ALPHA=0.02
 STAGE=all
+COLOUR_PROXY=${DIRECTSHAM_COLOUR_PROXY:-Mpeak_Scale}
 
 # --- Parse arguments ---
 while [[ $# -gt 0 ]]; do
@@ -45,9 +47,14 @@ while [[ $# -gt 0 ]]; do
         --f_colour)      F_COLOUR=$2;      shift 2 ;;
         --alpha)         ALPHA=$2;         shift 2 ;;
         --stage)         STAGE=$2;         shift 2 ;;
+        --colour_proxy)  COLOUR_PROXY=$2;  shift 2 ;;
         *) echo "Unknown argument: $1"; exit 1 ;;
     esac
 done
+
+# Every python script reads the colour proxy (and hence the model directory
+# tag) from this environment variable via config.py.
+export DIRECTSHAM_COLOUR_PROXY=$COLOUR_PROXY
 
 case $STAGE in
     all|checkpoint|mock|clustering) ;;
@@ -68,7 +75,7 @@ SAMPLES=(
 )
 
 echo "============================================================"
-echo "stage=$STAGE"
+echo "stage=$STAGE  colour_proxy=$COLOUR_PROXY"
 echo "$PARAMS"
 echo "============================================================"
 

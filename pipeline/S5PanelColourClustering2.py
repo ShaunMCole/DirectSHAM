@@ -10,11 +10,14 @@ Single-column vertical layout with shared x-axis:
     [ Mr<-18.5 ]
     [ Mr<-17.5 ]
 
-Hardwired paths — no command-line arguments needed.
-Run from any directory:
-    python S5PanelColourClustering2.py
+Model directory from config.py defaults (sigma_col optional first argument;
+colour proxy from DIRECTSHAM_COLOUR_PROXY). Run from any directory:
+    python S5PanelColourClustering2.py            # fiducial
+    python S5PanelColourClustering2.py 0.10       # sigma_col = 0.10
+    DIRECTSHAM_COLOUR_PROXY=Halfmass_Scale python S5PanelColourClustering2.py
 """
 
+import sys
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -29,10 +32,17 @@ from pycorr import TwoPointCorrelationFunction
 DATA_DATE_DIR = Path(
     "/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov"
 )
-MODEL_DIR = DATA_DATE_DIR / (
-    "N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02"
-)
-OUT_STEM = Path(__file__).resolve().parent / "S5PanelColourClustering2"
+# Model directory follows config.py (honours DIRECTSHAM_COLOUR_PROXY).
+# Optional argument: f_colour (sigma_col), e.g.  python S5PanelColourClustering2.py 0.10
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import COLOUR_PROXY_TAG, MODEL_DIR_TEMPLATE, DEFAULT_SIG_LGV_REF, \
+    DEFAULT_SIG_LGV_SLOPE, DEFAULT_F_COLOUR, DEFAULT_ALPHA
+F_COLOUR = float(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_F_COLOUR
+MODEL_DIR = DATA_DATE_DIR / "N_neigh_lum50" / MODEL_DIR_TEMPLATE.format(
+    obs_seed=0, sig_lgv_ref=DEFAULT_SIG_LGV_REF, sig_lgv_slope=DEFAULT_SIG_LGV_SLOPE,
+    f_colour=F_COLOUR, alpha=DEFAULT_ALPHA)
+_fc_tag = f"_fc{F_COLOUR:.2f}" if F_COLOUR != DEFAULT_F_COLOUR else ""
+OUT_STEM = Path(__file__).resolve().parent / f"S5PanelColourClustering2{_fc_tag}{COLOUR_PROXY_TAG}"
 
 DATA_CLUSTERING_DIR = DATA_DATE_DIR / "clustering" / "data"
 DATA_NJACK = 60

@@ -45,6 +45,8 @@ from config import (
     LBOX,
     FRAC_BOX,
     UCHUU_COLUMNS,
+    ALPHA_PROXY,
+    COLOUR_PROXY,
     MIN_LOG_MVIR,
     SNAPSHOT_INDEX,
     UCHUU_HALODIR_TEMPLATE,
@@ -174,6 +176,8 @@ def write_checkpoint(subhalos_reg, reg, args, redshift, out_path, log):
         'FCOLOUR':   args.f_colour,
         'ALPHA':     args.alpha,
         'SEEDFC':    args.seed_fcolour,
+        'ALPPROXY':  ALPHA_PROXY,
+        'COLPROXY':  COLOUR_PROXY,
         'MIN_VPEAK': args.min_vpeak,
         'NNVPEAK':   args.n_neigh_vpeak,
         'SNAPIDX':   args.snapshot_index,
@@ -197,6 +201,7 @@ def main():
         f'reg={args.reg}  obs_seed={args.obs_seed}  '
         f'sig_lgv_ref={args.sig_lgv_ref}  sig_lgv_slope={args.sig_lgv_slope}  '
         f'f_colour={args.f_colour}  alpha={args.alpha}  '
+        f'colour_proxy={COLOUR_PROXY}  '
         f'min_vpeak={args.min_vpeak}  '
         f'n_neigh_vpeak={args.n_neigh_vpeak}  snapshot_index={args.snapshot_index}'
     )
@@ -263,6 +268,8 @@ def main():
         seed_fcolour=args.seed_fcolour,
         alpha_v=args.alpha,
         plot=args.plot,
+        alpha_proxy=ALPHA_PROXY,
+        colour_proxy=COLOUR_PROXY,
     )
 
     subhalos = mc.filter_table_staged(

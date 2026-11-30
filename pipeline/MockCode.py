@@ -283,7 +283,7 @@ def read_halolist_file_reps(file_path, randseed, columns, min_logMvir=10.4, min_
     results = dict()
 
     #List of columns that we can recast as 32bit rather than native 64bit and hence save memory   
-    float32_cols = {'vx', 'vy', 'vz','Mpeak_Scale','Rvir','rs','Vpeak'}
+    float32_cols = {'vx', 'vy', 'vz','Mpeak_Scale','Halfmass_Scale','Rvir','rs','Vpeak'}
 
     with h5py.File(file_path, 'r') as f:
         for col in columns:
@@ -827,9 +827,12 @@ def compute_frac_local(z, N_neigh):
 # v) Store sort index in subhalos['sort_idx'] for use at write time
 def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
                       lgv_pivot=2.6, f_colour=0.0, seed_fcolour=42,
-                      alpha_v=0.0, plot=False, nthreads=16):
+                      alpha_v=0.0, plot=False, nthreads=16,
+                      alpha_proxy='Mpeak_Scale', colour_proxy='Mpeak_Scale'):
 
     nsub = len(subhalos)
+    scatter_on = (sig_lgv_ref > 0.0 or sig_lgv_slope != 0.0)
+    log.info(f"Assembly proxies: alpha_proxy={alpha_proxy}  colour_proxy={colour_proxy}")
 
     # ------------------------------------------------------------------
     # Sort 1: parallel argsort of Vpeak only — no full-table reorder
@@ -848,14 +851,19 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # so we apply idx1 to Mpeak_Scale only (~8 GB reorder — cheap).
     # ------------------------------------------------------------------
     start_time = time.time()
-    mps_raw = np.asarray(subhalos['Mpeak_Scale'])[idx1]  # reorder Mpeak_Scale by idx1
+    # With scatter on, the pre-scatter FracZpeak feeds only the alpha_v term,
+    # so it uses alpha_proxy and no f_colour noise: changing sigma_col or the
+    # colour proxy then leaves the luminosity clustering unchanged. Only the
+    # tiny tie-breaking noise is added (identical to the previous behaviour
+    # when f_colour = 0). With scatter off, this FracZpeak is the final one
+    # used for colour, so it uses colour_proxy and f_colour.
+    first_proxy = alpha_proxy if scatter_on else colour_proxy
+    mps_raw = np.asarray(subhalos[first_proxy])[idx1]  # reorder proxy by idx1
     rng_fc = np.random.default_rng(seed_fcolour)
-    # Pre-scatter FracZpeak feeds only the alpha_v term of the Vpeak scatter.
-    # f_colour (sigma_col) is deliberately NOT applied here, so that changing
-    # sigma_col alters only the colour assignment and leaves the luminosity
-    # clustering unchanged. Only the tiny tie-breaking noise is added (this is
-    # identical to the previous behaviour when f_colour = 0).
-    noise = (rng_fc.random(len(mps_raw)).astype(np.float32) - 0.5) * np.float32(0.01)
+    if (not scatter_on) and f_colour > 0.0:
+        noise = rng_fc.standard_normal(len(mps_raw)).astype(np.float32) * np.float32(f_colour)
+    else:
+        noise = (rng_fc.random(len(mps_raw)).astype(np.float32) - 0.5) * np.float32(0.01)
     np.log10(mps_raw, out=mps_raw)
     mps_raw += noise
     del noise
@@ -962,7 +970,7 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # ------------------------------------------------------------------
     if sig_lgv_ref > 0.0 or sig_lgv_slope != 0.0:
         start_time = time.time()
-        mps_raw2 = np.asarray(subhalos['Mpeak_Scale'])[idx2]
+        mps_raw2 = np.asarray(subhalos[colour_proxy])[idx2]
         rng_fc2 = np.random.default_rng(seed_fcolour + 1)
         if f_colour > 0.0:
             noise2 = rng_fc2.standard_normal(len(mps_raw2)).astype(np.float32) * np.float32(f_colour)
