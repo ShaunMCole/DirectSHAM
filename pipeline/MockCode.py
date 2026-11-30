@@ -216,7 +216,7 @@ def _rotate_coords_parallel(x, y, z, R):
 # Warmup
 _wn = np.array([100.0, 200.0], dtype=np.float32)
 _wf = np.zeros(2, dtype=np.float32)
-_apply_scatter_parallel(_wn, 0.18, 0.30, 2.6, 0.02, _wf, 0.035, np.int64(42))
+_apply_scatter_parallel(_wn, 0.18, 0.30, 2.6, 0.02, _wf, 0.035, np.zeros(2, dtype=np.float32))
 _wR = np.eye(3, dtype=np.float64)
 _wd = np.array([1.0, 2.0], dtype=np.float64)
 _rotate_coords_parallel(_wd, _wd, _wd, _wR)
