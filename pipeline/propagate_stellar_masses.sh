@@ -34,7 +34,13 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 DATA_DIR="/global/cfs/cdirs/desi/users/smcole/DirectSHAM"
 DATA_DATE="${DATA_DATE:-16thNov}"
-MODEL_DIR="${MODEL_DIR:-N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02}"
+# Default model directory follows config.py (defaults + assembly-proxy suffix)
+if [[ -z "${MODEL_DIR:-}" ]]; then
+    MODEL_DIR="N_neigh_lum50/$(cd "$(dirname "$0")" && python -c "
+import config as c
+print(c.MODEL_DIR_TEMPLATE.format(obs_seed=0, sig_lgv_ref=c.DEFAULT_SIG_LGV_REF,
+      sig_lgv_slope=c.DEFAULT_SIG_LGV_SLOPE, f_colour=c.DEFAULT_F_COLOUR, alpha=c.DEFAULT_ALPHA))")"
+fi
 
 DATE_DIR="${DATA_DIR}/${DATA_DATE}"
 MODEL_PATH="${DATE_DIR}/${MODEL_DIR}"

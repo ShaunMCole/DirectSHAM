@@ -268,14 +268,29 @@ subhaloes with smaller FracZpeak. Two Consistent Trees columns can serve as the 
 | `Halfmass_Scale` | scale factor at which the main progenitor first reached 0.5 Mpeak | formation time; continuous for centrals and satellites (conventional age matching) |
 | `Starve_Scale` | derived: min(`Halfmass_Scale`, `Mpeak_Scale`) | formation time for growing centrals; earlier of formation and infall for satellites (cf. Hearin & Watson 2013 z_starve, without the characteristic-mass term). Dir suffix `_st` |
 
-The colour proxy is selected with the environment variable
-`DIRECTSHAM_COLOUR_PROXY` (default `Mpeak_Scale`), read by `config.py` so that
-every script agrees on the model directory; `Halfmass_Scale` adds the suffix
-`_hm`. `run_pipeline.sh --colour_proxy Halfmass_Scale` sets it for you; for
-other scripts `export DIRECTSHAM_COLOUR_PROXY=Halfmass_Scale` first. The α_v
-term always uses `Mpeak_Scale`, so changing the colour proxy (or σ_col) leaves
-the Vpeak scatter, and hence the luminosity clustering, bit-identical. The checkpoint header records both
-proxies (`ALPPROXY`, `COLPROXY`).
+The same proxy is intended for both terms. `DEFAULT_ASSEMBLY_PROXY` in
+`config.py` sets both, so changing that one line changes the default model for
+every script. It can be overridden with environment variables, read by
+`config.py` so that all scripts in a run agree on the model directory:
+`DIRECTSHAM_PROXY` (both terms), or `DIRECTSHAM_ALPHA_PROXY` /
+`DIRECTSHAM_COLOUR_PROXY` (one term). `run_pipeline.sh --proxy X`,
+`--alpha_proxy X` and `--colour_proxy X` set them for you; for other scripts
+`export` the variable first.
+
+The model-directory suffix is the colour tag plus the alpha tag, so existing
+models keep their names:
+
+| α_v proxy | colour proxy | suffix |
+|-----------|--------------|--------|
+| `Mpeak_Scale` | `Mpeak_Scale` | (none) |
+| `Mpeak_Scale` | `Halfmass_Scale` | `_hm` |
+| `Mpeak_Scale` | `Starve_Scale` | `_st` |
+| `Halfmass_Scale` | `Halfmass_Scale` | `_hm_ahm` |
+
+Changing only the colour proxy (or σ_col) leaves the Vpeak scatter, and hence
+the luminosity clustering, bit-identical; changing the α_v proxy changes which
+subhaloes receive the α_v boost and therefore the luminosity clustering too.
+The checkpoint header records both proxies (`ALPPROXY`, `COLPROXY`).
 
 ## Standard magnitude-limited samples
 

@@ -144,22 +144,37 @@ SNAPSHOT_INDEX = 45       # Snapshot used for cut-sky mocks (z ≈ 0.19)
 #                    the characteristic-mass term)
 # ALPHA_PROXY feeds the alpha_v term of the Vpeak scatter (pre-scatter FracZpeak);
 # COLOUR_PROXY drives the colour assignment (post-scatter FracZpeak).
-# COLOUR_PROXY is selected with the environment variable DIRECTSHAM_COLOUR_PROXY
-# so that every script (checkpoint, mock, clustering, plots) agrees on the
-# model directory. Non-default proxies add a tag to the model directory name.
-ALPHA_PROXY  = "Mpeak_Scale"
-COLOUR_PROXY = os.environ.get("DIRECTSHAM_COLOUR_PROXY", "Mpeak_Scale")
-COLOUR_PROXY_TAGS = {"Mpeak_Scale": "", "Halfmass_Scale": "_hm", "Starve_Scale": "_st"}
-if COLOUR_PROXY not in COLOUR_PROXY_TAGS:
-    raise ValueError(f"DIRECTSHAM_COLOUR_PROXY={COLOUR_PROXY!r}; "
-                     f"must be one of {list(COLOUR_PROXY_TAGS)}")
-COLOUR_PROXY_TAG = COLOUR_PROXY_TAGS[COLOUR_PROXY]
+#
+# DEFAULT_ASSEMBLY_PROXY sets BOTH. Changing this one line changes the default
+# model for every script (checkpoint, mock, clustering, plots).
+#
+# Overrides, in order of precedence (environment variables, so that all scripts
+# in a run agree on the model directory):
+#   DIRECTSHAM_ALPHA_PROXY / DIRECTSHAM_COLOUR_PROXY  — set one term only
+#   DIRECTSHAM_PROXY                                  — set both terms
+#
+# Model-directory suffix = colour tag + alpha tag, so existing directories keep
+# their names:  Mpeak/Mpeak -> ""   colour Halfmass, alpha Mpeak -> "_hm"
+#               colour Starve, alpha Mpeak -> "_st"
+#               colour Halfmass, alpha Halfmass -> "_hm_ahm"
+DEFAULT_ASSEMBLY_PROXY = "Mpeak_Scale"   # set to "Halfmass_Scale" to adopt age matching
+
+_PROXY_BOTH  = os.environ.get("DIRECTSHAM_PROXY", DEFAULT_ASSEMBLY_PROXY)
+ALPHA_PROXY  = os.environ.get("DIRECTSHAM_ALPHA_PROXY",  _PROXY_BOTH)
+COLOUR_PROXY = os.environ.get("DIRECTSHAM_COLOUR_PROXY", _PROXY_BOTH)
+COLOUR_PROXY_TAGS = {"Mpeak_Scale": "", "Halfmass_Scale": "_hm",  "Starve_Scale": "_st"}
+ALPHA_PROXY_TAGS  = {"Mpeak_Scale": "", "Halfmass_Scale": "_ahm", "Starve_Scale": "_ast"}
+for _name, _val in (("alpha", ALPHA_PROXY), ("colour", COLOUR_PROXY)):
+    if _val not in COLOUR_PROXY_TAGS:
+        raise ValueError(f"{_name} proxy {_val!r} must be one of {list(COLOUR_PROXY_TAGS)}")
+MODEL_PROXY_TAG = COLOUR_PROXY_TAGS[COLOUR_PROXY] + ALPHA_PROXY_TAGS[ALPHA_PROXY]
 
 UCHUU_COLUMNS = (
     "id", "pid", "upid", "Mvir_all", "Vpeak",
     "x", "y", "z", "vx", "vy", "vz",
     "Mpeak_Scale",
-) + (("Halfmass_Scale",) if COLOUR_PROXY in ("Halfmass_Scale", "Starve_Scale") else ())
+) + (("Halfmass_Scale",)
+     if {ALPHA_PROXY, COLOUR_PROXY} & {"Halfmass_Scale", "Starve_Scale"} else ())
 
 # Minimum log10(Mvir_all / [Msun/h]) when reading Uchuu files.
 MIN_LOG_MVIR = 9.0
@@ -215,7 +230,7 @@ NLUM_DIR_TEMPLATE = "N_neigh_lum{n_neigh_lum:d}"
 # under the N_neigh_lum directory.
 # e.g. DATA_DATE_DIR / "N_neigh_lum50" / "seed000_sig_lgv0.24_0.42_fc0.00_al0.02/"
 MODEL_DIR_TEMPLATE = ("seed{obs_seed:03d}_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slope:.2f}"
-                      "_fc{f_colour:.2f}_al{alpha:.2f}" + COLOUR_PROXY_TAG)
+                      "_fc{f_colour:.2f}_al{alpha:.2f}" + MODEL_PROXY_TAG)
 
 
 

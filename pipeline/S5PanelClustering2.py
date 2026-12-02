@@ -18,7 +18,10 @@ Run from any directory:
 """
 
 import argparse
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import MODEL_PROXY_TAG
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -97,7 +100,8 @@ COL_XI2_MOCK2 = '#aec7e8'
 
 def model_dir(obs_seed, alpha=0.0, slope=0.42, ref=0.24):
     return DATA_DATE_DIR / (
-        f"N_neigh_lum50/seed{obs_seed:03d}_sig_lgv{ref:.2f}_{slope:.2f}_fc0.00_al{alpha:.2f}"
+        f"N_neigh_lum50/seed{obs_seed:03d}_sig_lgv{ref:.2f}_{slope:.2f}"
+        f"_fc0.00_al{alpha:.2f}{MODEL_PROXY_TAG}"
     )
 
 
@@ -218,7 +222,7 @@ def main():
     rf2_tag   = f"_vs_ref{ref2:.2f}" if args.ref2 is not None else ""
     out_stem  = (
         Path(__file__).resolve().parent
-        / f"S5PanelClustering2{lc_tag}{al_tag}{al2_tag}{rf_tag}{sl_tag}{rf2_tag}{sl2_tag}{seed2_tag}{only_tag}"
+        / f"S5PanelClustering2{lc_tag}{al_tag}{al2_tag}{rf_tag}{sl_tag}{rf2_tag}{sl2_tag}{seed2_tag}{only_tag}{MODEL_PROXY_TAG}"
     )
 
     ells = [0, 2]

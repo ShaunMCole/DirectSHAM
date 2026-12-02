@@ -202,7 +202,7 @@ def main():
         f'reg={args.reg}  obs_seed={args.obs_seed}  '
         f'sig_lgv_ref={args.sig_lgv_ref}  sig_lgv_slope={args.sig_lgv_slope}  '
         f'f_colour={args.f_colour}  alpha={args.alpha}  '
-        f'colour_proxy={COLOUR_PROXY}  '
+        f'alpha_proxy={ALPHA_PROXY}  colour_proxy={COLOUR_PROXY}  '
         f'min_vpeak={args.min_vpeak}  '
         f'n_neigh_vpeak={args.n_neigh_vpeak}  snapshot_index={args.snapshot_index}'
     )

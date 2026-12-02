@@ -22,10 +22,16 @@ import fitsio
 # Configuration
 # =============================================================================
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import (MODEL_DIR_TEMPLATE, DEFAULT_SIG_LGV_REF, DEFAULT_SIG_LGV_SLOPE,
+                    DEFAULT_F_COLOUR, DEFAULT_ALPHA)
+# Default model, as defined in config.py (incl. assembly-proxy suffix)
 MODEL_DIR = Path(
     "/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov/N_neigh_lum50"
-    "/seed000_sig_lgv0.24_0.42_fc0.00_al0.02"
-)
+) / MODEL_DIR_TEMPLATE.format(
+    obs_seed=0, sig_lgv_ref=DEFAULT_SIG_LGV_REF, sig_lgv_slope=DEFAULT_SIG_LGV_SLOPE,
+    f_colour=DEFAULT_F_COLOUR, alpha=DEFAULT_ALPHA)
 
 MOCK_CATS = [
     MODEL_DIR / "mock_NGC.fits",

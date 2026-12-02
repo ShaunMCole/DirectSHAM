@@ -32,17 +32,17 @@ from pycorr import TwoPointCorrelationFunction
 DATA_DATE_DIR = Path(
     "/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov"
 )
-# Model directory follows config.py (honours DIRECTSHAM_COLOUR_PROXY).
+# Model directory follows config.py (honours the DIRECTSHAM_*PROXY variables).
 # Optional argument: f_colour (sigma_col), e.g.  python S5PanelColourClustering2.py 0.10
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import COLOUR_PROXY_TAG, MODEL_DIR_TEMPLATE, DEFAULT_SIG_LGV_REF, \
+from config import MODEL_PROXY_TAG, MODEL_DIR_TEMPLATE, DEFAULT_SIG_LGV_REF, \
     DEFAULT_SIG_LGV_SLOPE, DEFAULT_F_COLOUR, DEFAULT_ALPHA
 F_COLOUR = float(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_F_COLOUR
 MODEL_DIR = DATA_DATE_DIR / "N_neigh_lum50" / MODEL_DIR_TEMPLATE.format(
     obs_seed=0, sig_lgv_ref=DEFAULT_SIG_LGV_REF, sig_lgv_slope=DEFAULT_SIG_LGV_SLOPE,
     f_colour=F_COLOUR, alpha=DEFAULT_ALPHA)
 _fc_tag = f"_fc{F_COLOUR:.2f}" if F_COLOUR != DEFAULT_F_COLOUR else ""
-OUT_STEM = Path(__file__).resolve().parent / f"S5PanelColourClustering2{_fc_tag}{COLOUR_PROXY_TAG}"
+OUT_STEM = Path(__file__).resolve().parent / f"S5PanelColourClustering2{_fc_tag}{MODEL_PROXY_TAG}"
 
 DATA_CLUSTERING_DIR = DATA_DATE_DIR / "clustering" / "data"
 DATA_NJACK = 60
