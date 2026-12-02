@@ -374,6 +374,8 @@ def plot_jackknife_dndz(dat, mock, ran, reg, outdir, show, log):
     ax.set_xlim(0, 0.5);  ax.set_ylim(bottom=0)
     ax.set_xlabel('Redshift $z$')
     ax.set_ylabel(r'$(1/N)\,dN/dz$')
+    ax.text(0.03, 0.93, {'N': 'North', 'S': 'South'}[reg], transform=ax.transAxes,
+            ha='left', va='top', fontsize=11)
     ax.legend(frameon=False)
     savefig(fig, outdir, 'dndz_jackknife', show, log)
 

@@ -106,9 +106,13 @@ DATA_CLUSTERING_DIR = NEW_BASE / "clustering" / "data"
 
 OUT_STEM = Path(__file__).resolve().parent / "bias_vs_magnitude"
 
-# The mock model we want bias for (default tuned catalogue)
-SIG_LGV_REF   = 0.18
-SIG_LGV_SLOPE = 0.30
+# The mock model we want bias for: the default model in config.py
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import (MODEL_DIR_TEMPLATE, DEFAULT_SIG_LGV_REF, DEFAULT_SIG_LGV_SLOPE,
+                    DEFAULT_F_COLOUR, DEFAULT_ALPHA)
+SIG_LGV_REF   = DEFAULT_SIG_LGV_REF
+SIG_LGV_SLOPE = DEFAULT_SIG_LGV_SLOPE
 
 DATA_NJACK = 60
 
@@ -119,10 +123,9 @@ DATA_CATS = [
 ]
 
 # Mock catalogues for halo mass and satellite fraction
-MOCK_MODEL_DIR = (
-    NEW_BASE / "N_neigh_lum50"
-    / f"seed000_sig_lgv{0.18:.2f}_{0.30:.2f}_fc0.00_al0.02"
-)
+MOCK_MODEL_DIR = NEW_BASE / "N_neigh_lum50" / MODEL_DIR_TEMPLATE.format(
+    obs_seed=0, sig_lgv_ref=DEFAULT_SIG_LGV_REF, sig_lgv_slope=DEFAULT_SIG_LGV_SLOPE,
+    f_colour=DEFAULT_F_COLOUR, alpha=DEFAULT_ALPHA)
 MOCK_CATS = [
     MOCK_MODEL_DIR / "mock_NGC.fits",
     MOCK_MODEL_DIR / "mock_SGC.fits",
@@ -298,10 +301,7 @@ def mock_file_old(mr_cut, zmin, zmax, ref):
 
 def mock_file_new(mr_cut, zmin, zmax, ref, slope=0.0, subset=''):
     suffix     = f"_{subset}" if subset else ""
-    model_dir  = (
-        NEW_BASE / "N_neigh_lum50"
-        / f"seed000_sig_lgv{ref:.2f}_{slope:.2f}_fc0.00_al0.02"
-    )
+    model_dir  = MOCK_MODEL_DIR   # default model from config.py (ref, slope unused)
     sample_dir = model_dir / "clustering" / f"Mr{mr_cut}_z{zmin:.2f}-{zmax:.2f}{suffix}"
     smu_dir    = sample_dir / "smu"
     # Try both 0.10 and 0.1 style formatting for zmin/zmax
