@@ -1,7 +1,7 @@
 """
 S5PanelClustering2.py — Five-panel monochrome clustering figure for the MNRAS
 paper, showing the Vpeak-dependent scatter model
-(sig_lgv_ref=0.24, sig_lgv_slope=0.42, f_colour=0.00) against BGS DR2 data.
+(defaults from config.py) against BGS DR2 data.
 
 Single-column vertical layout with shared x-axis:
     [ Mr<-21.5 ]
@@ -21,7 +21,7 @@ import argparse
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import MODEL_PROXY_TAG
+from config import MODEL_PROXY_TAG, DEFAULT_ALPHA, DEFAULT_SIG_LGV_REF, DEFAULT_SIG_LGV_SLOPE
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -41,19 +41,19 @@ def parse_args():
     p.add_argument('--seed2_only', action='store_true',
                    help='If set with --seed2, show only seed2 mock (not seed000). '
                         'Useful to plot seed123 vs data without seed000 clutter.')
-    p.add_argument('--alpha', type=float, default=0.02,
-                   help='alpha_v value for the primary mock (default: 0.02).')
+    p.add_argument('--alpha', type=float, default=DEFAULT_ALPHA,
+                   help=f'alpha_v value for the primary mock (default: {DEFAULT_ALPHA}).')
     p.add_argument('--alpha2', type=float, default=None,
                    help='If set, overplot a second mock with this alpha_v value '
                         '(e.g. --alpha2 0.2 to compare al0.00 vs al0.20). '
                         'Uses obs_seed=0 for both unless --seed2 is also set.')
-    p.add_argument('--slope', type=float, default=0.42,
-                   help='sig_lgv_slope for the primary mock (default: 0.42).')
+    p.add_argument('--slope', type=float, default=DEFAULT_SIG_LGV_SLOPE,
+                   help=f'sig_lgv_slope for the primary mock (default: {DEFAULT_SIG_LGV_SLOPE}).')
     p.add_argument('--slope2', type=float, default=None,
                    help='If set, use this sig_lgv_slope for the second mock '
                         '(default: same as --slope).')
-    p.add_argument('--ref', type=float, default=0.24,
-                   help='sig_lgv_ref for the primary mock (default: 0.24).')
+    p.add_argument('--ref', type=float, default=DEFAULT_SIG_LGV_REF,
+                   help=f'sig_lgv_ref for the primary mock (default: {DEFAULT_SIG_LGV_REF}).')
     p.add_argument('--ref2', type=float, default=None,
                    help='If set, use this sig_lgv_ref for the second mock '
                         '(default: same as --ref).')
@@ -214,10 +214,10 @@ def main():
     only_tag  = "_only" if args.seed2_only else ""
     al_tag    = f"_al{args.alpha:.2f}"
     al2_tag   = f"_vs_al{args.alpha2:.2f}" if args.alpha2 is not None else ""
-    sl_tag    = f"_sl{args.slope:.2f}" if args.slope != 0.42 else ""
+    sl_tag    = f"_sl{args.slope:.2f}" if args.slope != DEFAULT_SIG_LGV_SLOPE else ""
     slope2    = args.slope2 if args.slope2 is not None else args.slope
     sl2_tag   = f"_vs_sl{slope2:.2f}" if args.slope2 is not None else ""
-    rf_tag    = f"_ref{args.ref:.2f}" if args.ref != 0.24 else ""
+    rf_tag    = f"_ref{args.ref:.2f}" if args.ref != DEFAULT_SIG_LGV_REF else ""
     ref2      = args.ref2 if args.ref2 is not None else args.ref
     rf2_tag   = f"_vs_ref{ref2:.2f}" if args.ref2 is not None else ""
     out_stem  = (

@@ -157,7 +157,7 @@ SNAPSHOT_INDEX = 45       # Snapshot used for cut-sky mocks (z ≈ 0.19)
 # their names:  Mpeak/Mpeak -> ""   colour Halfmass, alpha Mpeak -> "_hm"
 #               colour Starve, alpha Mpeak -> "_st"
 #               colour Halfmass, alpha Halfmass -> "_hm_ahm"
-DEFAULT_ASSEMBLY_PROXY = "Mpeak_Scale"   # set to "Halfmass_Scale" to adopt age matching
+DEFAULT_ASSEMBLY_PROXY = "Halfmass_Scale"   # Dec 2 2026: was "Mpeak_Scale" (Mpeak = satellite infall, not formation)
 
 _PROXY_BOTH  = os.environ.get("DIRECTSHAM_PROXY", DEFAULT_ASSEMBLY_PROXY)
 ALPHA_PROXY  = os.environ.get("DIRECTSHAM_ALPHA_PROXY",  _PROXY_BOTH)
@@ -202,7 +202,7 @@ DEFAULT_SIG_LGV_REF   = 0.24   # Nov 27 2026: was 0.18 (CWR / 16thNov fiducial)
 DEFAULT_SIG_LGV_SLOPE = 0.42   # Nov 27 2026: was 0.30; sigma_v held at ~0.035 at log10(Vpeak)=2.12
 DEFAULT_LGV_PIVOT     = 2.6   # log10(Vpeak/[km/s]) pivot point
 DEFAULT_F_COLOUR      = 0.0   # Gaussian scatter (sigma_col) in log10(COLOUR_PROXY) for assembly-bias colour assignment
-DEFAULT_ALPHA         = 0.02  # Assembly-history scatter amplitude (luminosity-dependent suppression, SIGMA_MIN=0.035 hardwired)
+DEFAULT_ALPHA         = 0.03  # Dec 2 2026: was 0.02. Assembly-history scatter amplitude (luminosity-dependent suppression, SIGMA_MIN=0.035 hardwired)
 DEFAULT_SEED_FCOLOUR  = 42    # RNG seed for f_colour noise
 DEFAULT_OBS_SEED = 0       # Observer position seed (0 = box centre)
 MIN_VPEAK        = 70.0    # Discard subhalos below this Vpeak [km/s]
@@ -228,7 +228,7 @@ NLUM_DIR_TEMPLATE = "N_neigh_lum{n_neigh_lum:d}"
 
 # Model directory name — all files for one scatter realisation live here,
 # under the N_neigh_lum directory.
-# e.g. DATA_DATE_DIR / "N_neigh_lum50" / "seed000_sig_lgv0.24_0.42_fc0.00_al0.02/"
+# e.g. DATA_DATE_DIR / "N_neigh_lum50" / "seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/"
 MODEL_DIR_TEMPLATE = ("seed{obs_seed:03d}_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slope:.2f}"
                       "_fc{f_colour:.2f}_al{alpha:.2f}" + MODEL_PROXY_TAG)
 

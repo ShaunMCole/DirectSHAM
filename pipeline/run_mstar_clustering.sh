@@ -13,11 +13,8 @@
 #   bash pipeline/run_mstar_clustering.sh data        # data only
 #   bash pipeline/run_mstar_clustering.sh mock        # mock only
 #
-# Model parameters (edit these to change the mock):
-SIG_LGV_REF=0.18
-SIG_LGV_SLOPE=0.30
-F_COLOUR=0.00
-ALPHA=0.02
+# Model parameters: the default model in config.py (read below, after the
+# environment is loaded).
 OBS_SEED=0
 NJACK=60
 
@@ -44,6 +41,7 @@ fi
 export PYTHONPATH=":$SCRATCH/LSS/py:$HOME/DirectSHAM/pipeline:$PYTHONPATH"
 
 cd ~/DirectSHAM
+read SIG_LGV_REF SIG_LGV_SLOPE F_COLOUR ALPHA <<< "$(cd ~/DirectSHAM/pipeline && python -c 'import config as c; print(c.DEFAULT_SIG_LGV_REF, c.DEFAULT_SIG_LGV_SLOPE, c.DEFAULT_F_COLOUR, c.DEFAULT_ALPHA)')"
 
 echo "============================================================"
 echo "run_mstar_clustering.sh"

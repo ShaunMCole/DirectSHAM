@@ -29,9 +29,9 @@ Data files live under `$DATA_DIR` (defined in `config.py`), currently:
 /global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov/
 ```
 with model-specific files in a subdirectory named by the model parameters,
-e.g. `N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02/` for the current
-default model. Models built with a non-default colour proxy carry a suffix,
-e.g. `..._al0.02_hm/` for `Halfmass_Scale` (see *Assembly-history proxies*).
+e.g. `N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/` for the current
+default model. The suffix records the assembly-history proxies: `_hm_ahm` means
+`Halfmass_Scale` for both colour and α_v (see *Assembly-history proxies*).
 
 Lightcone model files live in a parallel directory,
 `/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov/lightcone_sig_lgv{REF}_{SLOPE}_fc{FC}_al{AL}/`.
@@ -79,9 +79,12 @@ step dominates and must be rerun whenever a scatter parameter, the observer
 seed or the colour proxy changes; only `N_neigh_lum` and the colour-matching
 choices in `make_mock.py` can be varied without it.
 
-**Status (Nov 2026):** the luminosity-dependent Vpeak scatter is tuned; the
-colour model (σ_col and the choice of assembly-history proxy) is under active
-investigation, so treat the current colour assignment as provisional.
+**Status (Dec 2026):** default model σ_v = (0.24, 0.42), α_v = 0.03,
+σ_col = 0, `Halfmass_Scale` as the assembly-history proxy for both α_v and
+colour (adopted Dec 2 2026). Red/blue clustering is very good for
+−20.5 ≲ M_r ≲ −18.5; residuals are a too-small red–blue gap at M_r < −21.5 and
+too-weak red ξ₂ on 2–6 Mpc/h at the faint end, consistent with no explicit
+satellite-quenching term.
 
 ## Pipeline scripts
 
@@ -150,8 +153,8 @@ python pipeline/make_lightcone.py \
 for snapshot 45, you can symlink it into the lightcone directory rather than
 rerunning the expensive checkpoint job:
 ```bash
-LC=data/16thNov/lightcone_sig_lgv0.24_0.42_fc0.00_al0.02
-CS=data/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02
+LC=data/16thNov/lightcone_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm
+CS=data/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm
 mkdir -p $LC
 ln -s $PWD/$CS/subhalos_N_70.0_N_neigh_vpeak1000.fits $LC/subhalos_N_snap45.fits
 ln -s $PWD/$CS/subhalos_S_70.0_N_neigh_vpeak1000.fits $LC/subhalos_S_snap45.fits
@@ -196,7 +199,7 @@ cuts gives wrong dN/dz and biased clustering.
 | Script | Paper figure | Description |
 |--------|-------------|-------------|
 | `S5PanelClustering1.py` | Fig. 8 | ξ₀ and ξ₂ for four constant-σ_v models vs data, five luminosity bins |
-| `S5PanelClustering2.py` | Fig. 9 | ξ₀ and ξ₂ for the tuned luminosity-dependent scatter model (default σ_{v,0}=0.24, σ_{v,1}=0.42, α_v=0.02). Options: `--seed2` (second observer seed), `--alpha2`, `--ref/--ref2`, `--slope/--slope2` (compare two models), `--lightcone` |
+| `S5PanelClustering2.py` | Fig. 9 | ξ₀ and ξ₂ for the tuned luminosity-dependent scatter model (default σ_{v,0}=0.24, σ_{v,1}=0.42, α_v=0.03, `Halfmass_Scale`). Options: `--seed2` (second observer seed), `--alpha2`, `--ref/--ref2`, `--slope/--slope2` (compare two models), `--lightcone` |
 | `compute_hod.py` | Fig. 10 | Mean halo occupation distribution ⟨N⟩ vs Mhost for each Mr threshold sample |
 | `S5PanelColourClustering2.py` | Fig. 11 | Red/blue ξ₀ and ξ₂ for data and mock across five luminosity bins (Mr<-21.5 to -17.5). Model from `config.py` defaults; optional σ_col argument; honours `DIRECTSHAM_COLOUR_PROXY` |
 | `compute_bias.py` | Fig. 12 | Linear bias b vs Mr threshold for full, red and blue samples (data circles, mock squares) |
@@ -243,16 +246,18 @@ without affecting the faint samples. σ_v is clipped at zero.
 
 Assembly-bias parameters:
 
-- `alpha` (α_v = 0.02): correlates Vpeak scatter with halo assembly history,
+- `alpha` (α_v = 0.03; 0.02 before Dec 2 2026): correlates Vpeak scatter with halo assembly history,
   boosting clustering of faint samples. The scatter is drawn as:
   `ε = α_v · (σ_min/max(σ_v, σ_min)) · x_col,proxy + σ_v · η`
   where σ_min = 0.035 (hardwired), x_col,proxy = √3(1 − 2 f_col,proxy), and
   f_col,proxy is the **pre-scatter** FracZpeak computed from `ALPHA_PROXY`
-  (always `Mpeak_Scale`).
+  (default `Halfmass_Scale`, so early-forming haloes get the boost).
 - `f_colour` (σ_col, default 0.0): Gaussian noise of width σ_col added to
   log₁₀(colour proxy) before the **post-scatter** FracZpeak is computed; dilutes
   the colour–assembly-history connection. It affects colours only, not the
-  Vpeak scatter or luminosity clustering. Under investigation.
+  Vpeak scatter or luminosity clustering. Kept at 0: with `Halfmass_Scale` the
+  mock red–blue difference is already right or slightly too small, and
+  σ_col > 0 can only reduce it.
 
 ### Assembly-history proxies (FracZpeak)
 
@@ -395,7 +400,7 @@ The Uchuu simulation uses Om0=0.3089 (Planck 2015); this is used only in
 | `lgv_pivot` | 2.6 | log₁₀(V_piv) pivot point |
 | `f_colour` | 0.0 | σ_col: scatter in log₁₀(colour proxy) before FracZpeak (colour only) |
 | `DIRECTSHAM_COLOUR_PROXY` | `Mpeak_Scale` | Colour proxy column (env variable); `Halfmass_Scale` → dir suffix `_hm` |
-| `alpha` | 0.02 | Assembly-history scatter parameter α_v (σ_min=0.035 hardwired) |
+| `alpha` | 0.03 | Assembly-history scatter parameter α_v (σ_min=0.035 hardwired) |
 | `obs_seed` | 0 | Observer position seed (0 = box centre) |
 | `min_Vpeak` | 70 km/s | Minimum subhalo Vpeak |
 | `N_neigh_vpeak` | 1000 | Neighbours for FracZpeak estimate |
@@ -474,8 +479,8 @@ python pipeline/measure_lss_clustering.py --mode mock --cutsky # cut-sky
 | BGS augmented (with M*) | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov_augmented.fits` |
 | Fordata randoms | `$DATA_DIR/16thNov/rancat_fordata_{N,S,NGC,SGC}.fits` |
 | Formock randoms | `$DATA_DIR/16thNov/rancat_formock_{N,S,NGC,SGC}.fits` |
-| Mock catalogues (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02/mock_{N,S,NGC,SGC}.fits` |
-| Checkpoints (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.02/subhalos_{N,S}_70.0_N_neigh_vpeak1000.fits` |
+| Mock catalogues (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/mock_{N,S,NGC,SGC}.fits` |
+| Checkpoints (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/subhalos_{N,S}_70.0_N_neigh_vpeak1000.fits` |
 | Lightcone catalogues | `$DATA_DIR/16thNov/lightcone_sig_lgv{REF}_{SLOPE}_fc{FC}_al{AL}/mock_lightcone_{N,S,NGC,SGC}.fits` (not yet built for the current default) |
 | Lightcone checkpoints | `$DATA_DIR/16thNov/lightcone_.../subhalos_{N,S}_snap{40,41,43,45,47,50}.fits` |
 | Data clustering | `$DATA_DIR/16thNov/clustering/data/` |

@@ -14,9 +14,10 @@
 
 cd ~/DirectSHAM
 SCRIPT=~/DirectSHAM/pipeline/measure_clustering_mstar.py
-SIG_REF=0.18
-SIG_SLOPE=0.30
-ALPHA=0.02
+# Model parameters: the default model in config.py
+read SIG_LGV_REF SIG_LGV_SLOPE F_COLOUR ALPHA <<< "$(cd ~/DirectSHAM/pipeline && python -c 'import config as c; print(c.DEFAULT_SIG_LGV_REF, c.DEFAULT_SIG_LGV_SLOPE, c.DEFAULT_F_COLOUR, c.DEFAULT_ALPHA)')"
+SIG_REF=$SIG_LGV_REF
+SIG_SLOPE=$SIG_LGV_SLOPE
 
 run() {
     local MODE=$1 MMIN=$2 MMAX=$3 ZMIN=$4 ZMAX=$5

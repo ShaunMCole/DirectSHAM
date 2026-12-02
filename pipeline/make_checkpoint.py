@@ -40,6 +40,7 @@ from config import (
     DEFAULT_LGV_PIVOT,
     DEFAULT_F_COLOUR,
     DEFAULT_SEED_FCOLOUR,
+    DEFAULT_ALPHA,
     MIN_VPEAK,
     N_NEIGH_VPEAK,
     LBOX,
@@ -71,8 +72,8 @@ def parse_args():
     p.add_argument('--snapshot_index',type=int,   default=SNAPSHOT_INDEX)
     p.add_argument('--f_colour',      type=float, default=DEFAULT_F_COLOUR)
     p.add_argument('--seed_fcolour',  type=int,   default=DEFAULT_SEED_FCOLOUR)
-    p.add_argument('--alpha',         type=float, default=0.0,
-                   help='Correlated scatter parameter alpha_v (default: 0.0)')
+    p.add_argument('--alpha',         type=float, default=DEFAULT_ALPHA,
+                   help=f'Correlated scatter parameter alpha_v (default: {DEFAULT_ALPHA})')
     p.add_argument('--plot',          action='store_true')
     return p.parse_args()
 

@@ -11,7 +11,7 @@
 #                              [--f_colour F] [--alpha A] [--njack J]
 #                              [--skip_data] [--skip_mock]
 #
-# Defaults are the current fiducial model (16thNov; sig_lgv 0.24, 0.42; alpha_v = 0.02).
+# Defaults are the default model in config.py.
 # Data clustering is skipped automatically if it already exists under
 # DATA_DATE_DIR/clustering/data/ (DATA_DATE_DIR taken from config.py).
 
@@ -24,10 +24,7 @@ cd ~/DirectSHAM/pipeline
 
 # --- Defaults ---
 OBS_SEED=0
-SIG_LGV_REF=0.24
-SIG_LGV_SLOPE=0.42
-F_COLOUR=0.00
-ALPHA=0.02
+read SIG_LGV_REF SIG_LGV_SLOPE F_COLOUR ALPHA <<< "$(cd ~/DirectSHAM/pipeline && python -c 'import config as c; print(c.DEFAULT_SIG_LGV_REF, c.DEFAULT_SIG_LGV_SLOPE, c.DEFAULT_F_COLOUR, c.DEFAULT_ALPHA)')"
 NJACK=60
 SKIP_DATA=0
 SKIP_MOCK=0

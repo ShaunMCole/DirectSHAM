@@ -30,12 +30,9 @@ export PYTHONPATH=:$SCRATCH/LSS/py:$HOME/DirectSHAM/pipeline:$PYTHONPATH
 
 cd ~/DirectSHAM/pipeline
 
-# --- Defaults: current fiducial model (16thNov; sig_lgv 0.24, 0.42; alpha_v = 0.02) ---
+# --- Defaults: the default model in config.py ---
 OBS_SEED=0
-SIG_LGV_REF=0.24
-SIG_LGV_SLOPE=0.42
-F_COLOUR=0.00
-ALPHA=0.02
+read SIG_LGV_REF SIG_LGV_SLOPE F_COLOUR ALPHA <<< "$(cd ~/DirectSHAM/pipeline && python -c 'import config as c; print(c.DEFAULT_SIG_LGV_REF, c.DEFAULT_SIG_LGV_SLOPE, c.DEFAULT_F_COLOUR, c.DEFAULT_ALPHA)')"
 STAGE=all
 
 # --- Parse arguments ---
@@ -65,7 +62,7 @@ case $STAGE in
 esac
 
 # Every script gets the full parameter set, so all stages agree on the
-# model directory. (make_checkpoint.py defaults to --alpha 0.0, not 0.02.)
+# model directory.
 PARAMS="--obs_seed $OBS_SEED --sig_lgv_ref $SIG_LGV_REF --sig_lgv_slope $SIG_LGV_SLOPE --f_colour $F_COLOUR --alpha $ALPHA"
 
 # 5 luminosity-threshold samples: mr_cut zmin zmax

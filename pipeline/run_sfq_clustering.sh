@@ -14,9 +14,6 @@
 set -euo pipefail
 
 MODE=${1:-both}
-SIG_LGV_REF=0.18
-SIG_LGV_SLOPE=0.30
-ALPHA=0.02
 
 # CIGALE cut, zmax pairs
 SAMPLES=(
@@ -30,6 +27,8 @@ SAMPLES=(
 source /global/common/software/desi/users/adematti/cosmodesi_environment.sh main
 export PYTHONPATH=":$SCRATCH/LSS/py:$PYTHONPATH"
 cd ~/DirectSHAM
+# Model parameters: the default model in config.py
+read SIG_LGV_REF SIG_LGV_SLOPE F_COLOUR ALPHA <<< "$(cd ~/DirectSHAM/pipeline && python -c 'import config as c; print(c.DEFAULT_SIG_LGV_REF, c.DEFAULT_SIG_LGV_SLOPE, c.DEFAULT_F_COLOUR, c.DEFAULT_ALPHA)')"
 
 for SAMPLE in "${SAMPLES[@]}"; do
     read CIG_CUT ZMAX <<< "$SAMPLE"
