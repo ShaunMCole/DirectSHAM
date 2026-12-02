@@ -201,7 +201,7 @@ cuts gives wrong dN/dz and biased clustering.
 | `S5PanelClustering1.py` | Fig. 8 | ξ₀ and ξ₂ for four constant-σ_v models vs data, five luminosity bins |
 | `S5PanelClustering2.py` | Fig. 9 | ξ₀ and ξ₂ for the tuned luminosity-dependent scatter model (default σ_{v,0}=0.24, σ_{v,1}=0.42, α_v=0.03, `Halfmass_Scale`). Options: `--seed2` (second observer seed), `--alpha2`, `--ref/--ref2`, `--slope/--slope2` (compare two models), `--lightcone` |
 | `compute_hod.py` | Fig. 10 | Mean halo occupation distribution ⟨N⟩ vs Mhost for each Mr threshold sample |
-| `S5PanelColourClustering2.py` | Fig. 11 | Red/blue ξ₀ and ξ₂ for data and mock across five luminosity bins (Mr<-21.5 to -17.5). Model from `config.py` defaults; optional σ_col argument; honours `DIRECTSHAM_COLOUR_PROXY` |
+| `S5PanelColourClustering2.py` | Fig. 11 | Red/blue ξ₀ and ξ₂ for data and mock across five luminosity bins (Mr<-21.5 to -17.5). Model from `config.py` defaults; optional σ_col argument; honours the `DIRECTSHAM_*PROXY` variables |
 | `compute_bias.py` | Fig. 12 | Linear bias b vs Mr threshold for full, red and blue samples (data circles, mock squares) |
 | `inspect_stellar_masses.py` | Fig. 13 | CIGALE vs FSF stellar mass comparison: 2D histogram, median, 5th–95th percentile |
 | `plot_nz_mstar.py` | Fig. 14 | n(z) for Mr and M* threshold samples: CIGALE and FSF curves |
@@ -265,12 +265,13 @@ FracZpeak is the fraction of a subhalo's `N_neigh_vpeak` = 1000 nearest
 neighbours in Vpeak rank with a smaller value of the proxy, i.e. a local rank
 in [0, 1]: small = early, large = late. In `make_mock.py` galaxies with redder
 colours (within `N_neigh_lum` = 50 neighbours in luminosity) are assigned to
-subhaloes with smaller FracZpeak. Two Consistent Trees columns can serve as the proxy:
+subhaloes with smaller FracZpeak. The default proxy is `Halfmass_Scale` (since
+Dec 2 2026); the options are:
 
 | Column | Meaning | Behaviour |
 |--------|---------|-----------|
-| `Mpeak_Scale` | scale factor at which Mpeak was reached | ≈ infall time for satellites; equals the snapshot scale factor for still-growing centrals (≈50–70% of centrals tie). Acts largely as a satellite flag: satellites are mostly assigned the reddest colours |
-| `Halfmass_Scale` | scale factor at which the main progenitor first reached 0.5 Mpeak | formation time; continuous for centrals and satellites (conventional age matching) |
+| `Mpeak_Scale` | scale factor at which Mpeak was reached | ≈ infall time for satellites; equals the snapshot scale factor for still-growing centrals (≈50–70% of centrals tie). Acts largely as a satellite flag: satellites are mostly assigned the reddest colours. Used for both terms (in error) before Dec 2 2026 |
+| `Halfmass_Scale` | scale factor at which the main progenitor first reached 0.5 Mpeak | formation time; continuous for centrals and satellites (conventional age matching). **Default** |
 | `Starve_Scale` | derived: min(`Halfmass_Scale`, `Mpeak_Scale`) | formation time for growing centrals; earlier of formation and infall for satellites (cf. Hearin & Watson 2013 z_starve, without the characteristic-mass term). Dir suffix `_st` |
 
 The same proxy is intended for both terms. `DEFAULT_ASSEMBLY_PROXY` in
@@ -282,15 +283,16 @@ every script. It can be overridden with environment variables, read by
 `--alpha_proxy X` and `--colour_proxy X` set them for you; for other scripts
 `export` the variable first.
 
-The model-directory suffix is the colour tag plus the alpha tag, so existing
-models keep their names:
+The model-directory suffix is the colour tag plus the alpha tag, so earlier
+models keep their names. To rebuild the pre-Dec-2 model use
+`--proxy Mpeak_Scale --alpha 0.02`.
 
 | α_v proxy | colour proxy | suffix |
 |-----------|--------------|--------|
 | `Mpeak_Scale` | `Mpeak_Scale` | (none) |
 | `Mpeak_Scale` | `Halfmass_Scale` | `_hm` |
 | `Mpeak_Scale` | `Starve_Scale` | `_st` |
-| `Halfmass_Scale` | `Halfmass_Scale` | `_hm_ahm` |
+| `Halfmass_Scale` | `Halfmass_Scale` | `_hm_ahm` (default) |
 
 Changing only the colour proxy (or σ_col) leaves the Vpeak scatter, and hence
 the luminosity clustering, bit-identical; changing the α_v proxy changes which
@@ -399,7 +401,7 @@ The Uchuu simulation uses Om0=0.3089 (Planck 2015); this is used only in
 | `sig_lgv_slope` | 0.42 | Gradient σ_{v,1} of scatter with log₁₀(Vpeak) |
 | `lgv_pivot` | 2.6 | log₁₀(V_piv) pivot point |
 | `f_colour` | 0.0 | σ_col: scatter in log₁₀(colour proxy) before FracZpeak (colour only) |
-| `DIRECTSHAM_COLOUR_PROXY` | `Mpeak_Scale` | Colour proxy column (env variable); `Halfmass_Scale` → dir suffix `_hm` |
+| `DEFAULT_ASSEMBLY_PROXY` | `Halfmass_Scale` | Assembly-history proxy for both α_v and colour (`config.py`; override with `DIRECTSHAM_PROXY`, `DIRECTSHAM_ALPHA_PROXY`, `DIRECTSHAM_COLOUR_PROXY`); dir suffix `_hm_ahm` |
 | `alpha` | 0.03 | Assembly-history scatter parameter α_v (σ_min=0.035 hardwired) |
 | `obs_seed` | 0 | Observer position seed (0 = box centre) |
 | `min_Vpeak` | 70 km/s | Minimum subhalo Vpeak |
@@ -414,10 +416,9 @@ The Uchuu simulation uses Om0=0.3089 (Planck 2015); this is used only in
 points to the K-correction files needed by `MockCode.py`. Running from the
 parent directory will fail with a `FileNotFoundError`.
 
-All scripts take their defaults from `config.py`, so the current default model
-needs no parameter arguments. `make_checkpoint.py` is the one exception: its
-`--alpha` defaults to 0.0, so pass `--alpha` explicitly if calling it directly
-(`run_pipeline.sh` always does).
+All scripts, including the shell drivers, take their defaults from
+`config.py`, so the current default model needs no parameter arguments, and
+changing a default in `config.py` changes it everywhere.
 
 ```bash
 cd ~/DirectSHAM/pipeline
@@ -437,8 +438,10 @@ bash run_pipeline.sh --stage clustering
 #    or, including data clustering:  bash run_all_clustering.sh
 
 # Variants: any of --obs_seed N --sig_lgv_ref R --sig_lgv_slope S
-#           --f_colour F --alpha A --colour_proxy Halfmass_Scale
-#           (pass the same options to every stage)
+#           --f_colour F --alpha A --proxy P (both terms)
+#           --alpha_proxy P --colour_proxy P   (P: Mpeak_Scale, Halfmass_Scale, Starve_Scale)
+#           (pass the same options to every stage; for python scripts run
+#            directly, export DIRECTSHAM_PROXY etc. instead)
 
 # Red/blue clustering (compute node; same model as config defaults/env)
 for S in "-21.5 0.42" "-20.5 0.28" "-19.5 0.19" "-18.5 0.12" "-17.5 0.08"; do
