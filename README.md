@@ -118,48 +118,36 @@ boundaries are applied to the real-space redshift Z (not Zobs).
 |--------|------|-------------|
 | `make_checkpoint_snap.py` | compute | As `make_checkpoint.py` but takes `--snapshot` to select the Uchuu snapshot; writes to the lightcone model directory. Run once per snapshot (~30–60 min each). |
 | `make_mock_snap.py` | login | As `make_mock.py` but reads from the lightcone checkpoint and writes a full-redshift-range shell mock per snapshot. |
-| `make_lightcone.py` | login | Reads all six shell mocks, applies real-space redshift cuts, vstacks them, splits into NGC/SGC, and writes the final lightcone catalogues. |
-| `slurm_lightcone_checkpoint.sh` | SLURM | Job array (tasks 0–5) running `make_checkpoint_snap.py` for all six snapshots in parallel. |
-| `slurm_lightcone_mock.sh` | SLURM | Job array (tasks 0–11) running `make_mock_snap.py` for all six snapshots × two regions. |
+| `make_lightcone.py` | login | Reads the seven shell mocks, applies real-space redshift cuts, vstacks them, splits into NGC/SGC, and writes the final lightcone catalogues. |
+| `run_lightcone.sh` | see stages | Driver: `--stage checkpoint` (compute; skips snapshots already done; snapshot 45 linked to the cut-sky checkpoint; `--snaps "..."` to split across nodes), `--stage mock`, `--stage assemble` (login). Model from `config.py` |
 
 **Lightcone shells** (from `LIGHTCONE_SHELLS` in `config.py`):
 
 | Shell | z range | Snapshot | z_snap |
 |-------|---------|----------|--------|
-| 0 | 0.00–0.05 | 50 | 0.00 |
-| 1 | 0.05–0.10 | 47 | 0.09 |
-| 2 | 0.10–0.25 | 45 | 0.19 |
-| 3 | 0.25–0.40 | 43 | 0.30 |
-| 4 | 0.40–0.45 | 41 | 0.43 |
-| 5 | 0.45–0.50 | 40 | 0.49 |
+| 0 | 0.000–0.045 | 50 | 0.00 |
+| 1 | 0.045–0.140 | 47 | 0.09 |
+| 2 | 0.140–0.245 | 45 | 0.19 |
+| 3 | 0.245–0.365 | 43 | 0.30 |
+| 4 | 0.365–0.460 | 41 | 0.43 |
+| 5 | 0.460–0.525 | 40 | 0.49 |
+| 6 | 0.525–0.600 | 39 | 0.56 |
+
+Boundaries lie midway between neighbouring snapshot redshifts (since Dec 3
+2026; previously 0/0.05/0.10/0.25/0.40/0.45/0.50 with snapshots 50–40).
 
 **Workflow:**
 ```bash
-REF=0.24; SLOPE=0.42; FC=0.00; AL=0.02
-
-# 1. Run 6 checkpoint jobs (SLURM job array, ~1 hr each)
-#    Snap45 can be symlinked from the existing cut-sky checkpoint instead.
-sbatch pipeline/slurm_lightcone_checkpoint.sh
-
-# 2. Run 12 mock jobs after checkpoints complete
-sbatch --dependency=afterok:<jobid> pipeline/slurm_lightcone_mock.sh
-
-# 3. Assemble final lightcone catalogues (login node)
-python pipeline/make_lightcone.py \
-    --sig_lgv_ref $REF --sig_lgv_slope $SLOPE --f_colour $FC --alpha $AL
+cd ~/DirectSHAM/pipeline
+# 1. Checkpoints (compute node, ~35 min per snapshot; snapshot 45 is linked to
+#    the cut-sky checkpoint). Resumable; split across two nodes if wanted:
+bash run_lightcone.sh --stage checkpoint --snaps "50 47 45 43"
+bash run_lightcone.sh --stage checkpoint --snaps "41 40 39"
+# 2. Shell mocks, N then S for each snapshot (login node)
+bash run_lightcone.sh --stage mock
+# 3. Assemble lightcone and split NGC/SGC (login node)
+bash run_lightcone.sh --stage assemble
 ```
-
-**Snap45 shortcut:** since the cut-sky pipeline already produced a checkpoint
-for snapshot 45, you can symlink it into the lightcone directory rather than
-rerunning the expensive checkpoint job:
-```bash
-LC=data/16thNov/lightcone_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm
-CS=data/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm
-mkdir -p $LC
-ln -s $PWD/$CS/subhalos_N_70.0_N_neigh_vpeak1000.fits $LC/subhalos_N_snap45.fits
-ln -s $PWD/$CS/subhalos_S_70.0_N_neigh_vpeak1000.fits $LC/subhalos_S_snap45.fits
-```
-Then cancel SLURM array task 2 before submitting the checkpoint job array.
 
 ### Stellar mass and SFR augmentation
 
@@ -485,7 +473,7 @@ python pipeline/measure_lss_clustering.py --mode mock --cutsky # cut-sky
 | Mock catalogues (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/mock_{N,S,NGC,SGC}.fits` |
 | Checkpoints (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/subhalos_{N,S}_70.0_N_neigh_vpeak1000.fits` |
 | Lightcone catalogues | `$DATA_DIR/16thNov/lightcone_sig_lgv{REF}_{SLOPE}_fc{FC}_al{AL}/mock_lightcone_{N,S,NGC,SGC}.fits` (not yet built for the current default) |
-| Lightcone checkpoints | `$DATA_DIR/16thNov/lightcone_.../subhalos_{N,S}_snap{40,41,43,45,47,50}.fits` |
+| Lightcone checkpoints | `$DATA_DIR/16thNov/lightcone_.../subhalos_{N,S}_snap{39,40,41,43,45,47,50}.fits` |
 | Data clustering | `$DATA_DIR/16thNov/clustering/data/` |
 | Mock clustering (cut-sky) | `$DATA_DIR/16thNov/N_neigh_lum50/.../clustering/` |
 | Mock clustering (lightcone) | `$DATA_DIR/16thNov/lightcone_.../clustering/` |

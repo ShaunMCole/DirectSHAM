@@ -241,14 +241,18 @@ MODEL_DIR_TEMPLATE = ("seed{obs_seed:03d}_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slop
 # Each entry: (snapshot_index, z_snap, z_shell_min, z_shell_max)
 # Boundaries are in real-space cosmological redshift (Z column), not Zobs.
 # Snapshot redshifts from MockCode.redshift_table.
-# Shell boundaries match those used by Elena Fernández-García (MockCode.py).
+# Boundaries (Dec 3 2026) lie midway between neighbouring snapshot redshifts,
+# so each shell is as close as possible to its snapshot (max offset 0.065);
+# snapshot 39 added to cover 0.525-0.60. Previously Elena Fernandez-Garcia's
+# boundaries 0/0.05/0.10/0.25/0.40/0.45/0.60 with snapshots 50-40 (max offset 0.11).
 LIGHTCONE_SHELLS = [
-    (50, 0.00, 0.00, 0.05),
-    (47, 0.09, 0.05, 0.10),
-    (45, 0.19, 0.10, 0.25),
-    (43, 0.30, 0.25, 0.40),
-    (41, 0.43, 0.40, 0.45),
-    (40, 0.49, 0.45, 0.60),
+    (50, 0.00, 0.000, 0.045),
+    (47, 0.09, 0.045, 0.140),
+    (45, 0.19, 0.140, 0.245),
+    (43, 0.30, 0.245, 0.365),
+    (41, 0.43, 0.365, 0.460),
+    (40, 0.49, 0.460, 0.525),
+    (39, 0.56, 0.525, 0.600),
 ]
 
 # Directory template for a lightcone model (sits alongside MODEL_DIR_TEMPLATE
@@ -256,11 +260,11 @@ LIGHTCONE_SHELLS = [
 LIGHTCONE_DIR_TEMPLATE = (
     'lightcone_sig_lgv{sig_lgv_ref:.2f}_{sig_lgv_slope:.2f}'
     '_fc{f_colour:.2f}_al{alpha:.2f}'
-)
+) + MODEL_PROXY_TAG
 
 # Filename templates for per-snapshot checkpoint and shell-mock files
 # (relative to the lightcone model directory).
-# snap is formatted as two digits with leading zero (e.g. 40, 41, … 50).
+# snap is formatted as two digits with leading zero (e.g. 39, 40, … 50).
 LC_SUBHALO_TEMPLATE = 'subhalos_{reg}_snap{snap:02d}.fits'
 LC_SHELL_MOCK_TEMPLATE = 'shell_snap{snap:02d}_mock_{reg}.fits'
 
