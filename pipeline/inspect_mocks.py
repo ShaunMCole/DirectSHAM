@@ -207,6 +207,17 @@ def plot_sky(dat, mock, ran, ran_inp, reg, outdir, show, log):
         y = cat[z_col][m] * np.cos(np.radians(cat['RA'][m]) + offset)
         ax.scatter(x, y, color=col, s=0.1, marker='.', linewidths=0)
         ax.plot(fx, fy, color='0.6', lw=1)
+        # Redshift tick marks and labels along the RA = ra_min edge, pointing
+        # away from the wedge
+        th = np.radians(ra_min) + offset
+        ux, uy = np.sin(th), np.cos(th)          # along the edge
+        px, py = -np.cos(th), np.sin(th)         # outward normal
+        tlen = 0.012
+        for zt in np.arange(0.1, z_max + 1e-6, 0.1):
+            x0, y0 = zt * ux, zt * uy
+            ax.plot([x0, x0 + tlen * px], [y0, y0 + tlen * py], color='k', lw=0.8)
+            ax.text(x0 + 3.0 * tlen * px, y0 + 3.0 * tlen * py, f'{zt:.1f}',
+                    ha='center', va='center', fontsize=8)
         ax.text(0.02, 0.92, label, transform=ax.transAxes, va='top')
         ax.set_aspect('equal');  ax.axis('off')
 
@@ -371,7 +382,7 @@ def plot_jackknife_dndz(dat, mock, ran, reg, outdir, show, log):
     ax.plot(zcen, h_dat,  color='black', lw=2, label='BGS data')
     ax.plot(zcen, h_ran,  color='red',   lw=2, label='Randoms')
     ax.plot(zcen, h_mock, color='blue',  lw=2, ls='--', label='Mock')
-    ax.set_xlim(0, 0.5);  ax.set_ylim(bottom=0)
+    ax.set_xlim(0, 0.6);  ax.set_ylim(bottom=0)
     ax.set_xlabel('Redshift $z$')
     ax.set_ylabel(r'$(1/N)\,dN/dz$')
     ax.text(0.03, 0.93, {'N': 'North', 'S': 'South'}[reg], transform=ax.transAxes,
