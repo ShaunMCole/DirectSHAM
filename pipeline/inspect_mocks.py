@@ -441,11 +441,11 @@ def plot_photometric(dat, mock, ran, reg, outdir, show, log):
     plt.tight_layout()
     savefig(fig, outdir, 'absmag_by_zslice', show, log)
 
-    # --- Colour distributions by redshift slice ---
-    fig, axes = plt.subplots(len(z_bins_plot), 1, figsize=(4.5, 9), sharex=True)
+    # --- Colour distributions by redshift slice (six slices of width 0.1) ---
+    z_bins_col = [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.4), (0.4, 0.5), (0.5, 0.6)]
+    fig, axes = plt.subplots(len(z_bins_col), 1, figsize=(4.5, 10.5), sharex=True)
     fig.subplots_adjust(hspace=0.0)
-    ylims = [2.5, 3.5, 4.5, 8.5]
-    for i, ((zmin, zmax), ylim) in enumerate(zip(z_bins_plot, ylims)):
+    for i, (zmin, zmax) in enumerate(z_bins_col):
         ax = axes[i]
         s_dat  = (dat['Z']  >= zmin) & (dat['Z']  < zmax)
         s_rand = (z_rand    >= zmin) & (z_rand    < zmax)
@@ -463,8 +463,9 @@ def plot_photometric(dat, mock, ran, reg, outdir, show, log):
                 label='Mock' if i == 0 else None)
         ax.text(0.03, 0.88, rf'${zmin:.1f}\leq z<{zmax:.1f}$',
                 transform=ax.transAxes, ha='left', va='top')
-        ax.set_ylim(0, ylim)
-    axes[len(z_bins_plot)//2].set_ylabel('Probability density')
+        ax.set_ylim(0, 1.12 * ax.get_ylim()[1])   # headroom; drop the 0 tick clash
+        ax.yaxis.get_major_ticks()[0].label1.set_visible(i == len(z_bins_col) - 1)
+    fig.supylabel('Normalised density')
     axes[-1].set_xlabel(r'${}^{0.1}(g-r)$')
     axes[0].set_xlim(0, 1.1)
     handles, labels = axes[0].get_legend_handles_labels()
