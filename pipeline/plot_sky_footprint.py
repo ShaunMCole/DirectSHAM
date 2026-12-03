@@ -63,8 +63,9 @@ def main():
             f_colour=DEFAULT_F_COLOUR, alpha=DEFAULT_ALPHA))
     print(f"Model directory: {model_dir}")
 
-    fig = plt.figure(figsize=(8, 4.5))
+    # init_sky() makes its own figure when no axes are passed, so save that one
     ax = init_sky()
+    fig = ax.figure
     handles = []
     for r, col, name in (('N', args.colN, 'North'), ('S', args.colS, 'South')):
         ra, dec = read_radec(model_dir / f'mock_{r}.fits')
