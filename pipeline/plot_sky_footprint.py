@@ -42,6 +42,9 @@ def parse_args():
     p.add_argument('--colS', default=DEFAULT_COL_S, help='Colour for South')
     p.add_argument('--model_dir', default=None,
                    help='Model directory (default: the default model in config.py)')
+    p.add_argument('--width', type=float, default=4.5,
+                   help='Figure width in inches (default 4.5; the MNRAS column '
+                        'is 3.3 in, so text prints at ~75%% of its nominal size)')
     p.add_argument('--out', default='sky_footprint',
                    help='Output file stem (written in the current directory)')
     return p.parse_args()
@@ -63,17 +66,27 @@ def main():
             f_colour=DEFAULT_F_COLOUR, alpha=DEFAULT_ALPHA))
     print(f"Model directory: {model_dir}")
 
-    # init_sky() makes its own figure when no axes are passed, so save that one
-    ax = init_sky()
-    fig = ax.figure
+    # Draw at close to single-column size so labels stay legible when the
+    # figure is scaled into the paper (init_sky's own default is 10 x 5 in).
+    plt.rcParams.update({'font.size': 9, 'xtick.labelsize': 7,
+                         'ytick.labelsize': 8, 'legend.fontsize': 8})
+    fig = plt.figure(figsize=(args.width, 0.55 * args.width))
+    ax = fig.add_subplot(111, projection='mollweide')
+    init_sky(ax=ax)
+    for coll in ax.collections:               # galactic plane and ecliptic:
+        coll.set_sizes([5])                   # init_sky's dots suit a 10-in figure
+    ax.spines['geo'].set_linewidth(1.2)       # stronger outer ellipse
+    ax.spines['geo'].set_edgecolor('black')
+    ax.grid(True, lw=0.5, alpha=0.6)
     handles = []
     for r, col, name in (('N', args.colN, 'North'), ('S', args.colS, 'South')):
         ra, dec = read_radec(model_dir / f'mock_{r}.fits')
         ax.scatter(ax.projection_ra(ra), ax.projection_dec(dec),
                    color=col, s=0.25, marker='.', linewidths=0, rasterized=True)
         handles.append(mlines.Line2D([], [], color=col, marker='o', ls='none',
-                                     markersize=6, label=name))
-    ax.legend(handles=handles, loc='lower right', frameon=False)
+                                     markersize=5, label=name))
+    ax.legend(handles=handles, loc='lower right', frameon=False,
+              bbox_to_anchor=(1.08, -0.08), handletextpad=0.2)
 
     for ext, dpi in (('pdf', 300), ('jpg', 300)):
         out = f"{args.out}.{ext}"
