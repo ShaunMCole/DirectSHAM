@@ -7,8 +7,8 @@ region colours, so that North/South are not drawn in the red/blue used for
 randoms/mock in later figures, plus a North/South legend. The point layer is
 rasterised so the PDF stays small; a 300-dpi JPEG is also written.
 
-Reads the default model's mock_NGC.fits and mock_SGC.fits (both regions);
-the region comes from the 'reg' column, or from PHOTSYS if 'reg' is absent.
+Reads the default model's mock_N.fits (North) and mock_S.fits (South); the
+mock catalogues carry no region column, so the region is set by the file.
 
 Run from ~/DirectSHAM/pipeline after cosmodesi_env (login node is fine):
     python plot_sky_footprint.py
@@ -47,16 +47,11 @@ def parse_args():
     return p.parse_args()
 
 
-def read_region_cols(path):
-    """Return RA, DEC and region ('N'/'S') arrays from one mock file."""
-    cols = fitsio.FITS(str(path))[1].get_colnames()
-    regcol = 'reg' if 'reg' in cols else 'PHOTSYS'
-    if regcol not in cols:
-        sys.exit(f"{path}: neither 'reg' nor 'PHOTSYS' column found")
-    d = fitsio.read(str(path), columns=['RA', 'DEC', regcol])
-    reg = np.char.strip(np.asarray(d[regcol]).astype(str))
-    print(f"{path.name}: {len(d):,} rows (region from '{regcol}')")
-    return np.asarray(d['RA']), np.asarray(d['DEC']), reg
+def read_radec(path):
+    """Return RA, DEC arrays from one mock file."""
+    d = fitsio.read(str(path), columns=['RA', 'DEC'])
+    print(f"{path.name}: {len(d):,} rows")
+    return np.asarray(d['RA']), np.asarray(d['DEC'])
 
 
 def main():
@@ -68,19 +63,12 @@ def main():
             f_colour=DEFAULT_F_COLOUR, alpha=DEFAULT_ALPHA))
     print(f"Model directory: {model_dir}")
 
-    ra, dec, reg = [], [], []
-    for cap in ('NGC', 'SGC'):
-        r, d, g = read_region_cols(model_dir / f'mock_{cap}.fits')
-        ra.append(r); dec.append(d); reg.append(g)
-    ra, dec, reg = np.concatenate(ra), np.concatenate(dec), np.concatenate(reg)
-
     fig = plt.figure(figsize=(8, 4.5))
     ax = init_sky()
     handles = []
     for r, col, name in (('N', args.colN, 'North'), ('S', args.colS, 'South')):
-        m = reg == r
-        print(f"  {name}: {m.sum():,} galaxies")
-        ax.scatter(ax.projection_ra(ra[m]), ax.projection_dec(dec[m]),
+        ra, dec = read_radec(model_dir / f'mock_{r}.fits')
+        ax.scatter(ax.projection_ra(ra), ax.projection_dec(dec),
                    color=col, s=0.25, marker='.', linewidths=0, rasterized=True)
         handles.append(mlines.Line2D([], [], color=col, marker='o', ls='none',
                                      markersize=6, label=name))
