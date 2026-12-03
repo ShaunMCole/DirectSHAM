@@ -94,10 +94,11 @@ def parse_args():
 # Helpers
 # =============================================================================
 
-def savefig(fig, outdir, name, show, log):
-    path = outdir / f"{name}.pdf"
-    fig.savefig(str(path), dpi=150, bbox_inches='tight')
-    log.info(f"Saved: {path.name}")
+def savefig(fig, outdir, name, show, log, formats=("pdf",), dpi=150):
+    for ext in formats:
+        path = outdir / f"{name}.{ext}"
+        fig.savefig(str(path), dpi=dpi, bbox_inches='tight')
+        log.info(f"Saved: {path.name}")
     if show:
         plt.show()
     plt.close(fig)
@@ -222,7 +223,8 @@ def plot_sky(dat, mock, ran, ran_inp, reg, outdir, show, log):
         ax.set_aspect('equal');  ax.axis('off')
 
     fig.subplots_adjust(hspace=0.0)
-    savefig(fig, outdir, 'cone_plot', show, log)
+    # JPEG as well: the PDF holds every point and is too large for the paper
+    savefig(fig, outdir, 'cone_plot', show, log, formats=('pdf', 'jpg'), dpi=300)
 
 
 # =============================================================================
