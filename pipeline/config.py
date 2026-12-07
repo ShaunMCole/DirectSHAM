@@ -119,9 +119,12 @@ SELECTION = {
 
 # BGS-FAINT apparent-magnitude faint limit (r < this, with r >= the BRIGHT limit
 # above), per photometric region. Used by faint_zmap.py.
-# NOTE: North set equal to South for now; confirm whether the North limit
-# carries the same +0.04 offset as the BRIGHT limit (19.54 vs 19.50).
-BGSFAINT_RMAG_LIMIT = {"N": 20.175, "S": 20.175}
+# North (BASS/MzLS) limits carry the offset dr = r_BASS - r_DECaLS = 0.04 mag
+# applied in target selection (Hahn et al. 2023, Sec. 2.1), hence 19.54 for
+# BRIGHT. That predicts 20.215 for FAINT, but a 500k subsample of loa-v1 v2.1
+# BGS_ANY_full ends at 20.220; check_bgs_cuts.py gives the exact edge.
+# Provisional until that check is done.
+BGSFAINT_RMAG_LIMIT = {"N": 20.22, "S": 20.175}
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).

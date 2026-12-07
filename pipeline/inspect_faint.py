@@ -138,6 +138,10 @@ def main():
     known = np.zeros(len(bt), dtype=np.int64)
     for b in BGS_BITS.values():
         known |= (1 << b)
+    # per-region copies of the class bits: BGS_*_NORTH = bit + 8, BGS_*_SOUTH = bit + 16
+    for name, b in BGS_BITS.items():
+        if name != 'BGS_FAINT_HIP':
+            known |= (1 << (b + 8)) | (1 << (b + 16))
     other = (bt & ~known) != 0
     print(f"  {'other bits':14s}      : {other.sum():10d}")
     vals, cnt = np.unique(bt, return_counts=True)
