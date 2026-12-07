@@ -13,11 +13,15 @@ Figures (one set per region; --reg N|S|both)
      M_SHAM vs z for BRIGHT and FAINT with the apparent-magnitude limits and
      arrows Zfaint -> Zbright at fixed M_SHAM (the donor mapping).
   2. faint_bright_colour_{reg}.png   (columns: Zfaint shells)
-     row 1  evolution control: BRIGHT at Zfaint vs BRIGHT at Zbright, in the
-            0.5-mag bin just brighter than the BRIGHT limit at Zfaint (complete
-            at both redshifts, no fibre cut)
-     row 2  FAINT at Zfaint vs BRIGHT donors at Zbright, same M_SHAM range
-            (the FAINT range at Zfaint)
+     All samples are volume limited: each M_SHAM range is observable at every
+     redshift of its shell (limits evaluated at the shell edges).
+     row 1  evolution control: BRIGHT in the Zfaint shell vs BRIGHT in the
+            Zbright shell, in the 0.5-mag bin just brighter than the BRIGHT
+            limit at the far edge of the Zfaint shell (no fibre cut)
+     row 2  FAINT in the Zfaint shell vs BRIGHT donors in the Zbright shell,
+            M_SHAM from the BRIGHT limit at the near edge of the Zfaint shell
+            to the FAINT limit at its far edge (the range FAINT covers at every
+            redshift of the shell; the donors are complete over it too)
      row 3  ratio of number densities n_FAINT / n_donor vs colour: the fibre-cut
             selection fraction times any evolution (cf. row 1)
      A table of densities and ratios is printed.
@@ -45,7 +49,7 @@ from faint_zmap import FaintBrightZMap
 from faint_selection import rfib_limit
 
 ZF_SHELLS = (0.10, 0.15, 0.20, 0.25, 0.30, 0.40)
-HALF_DZ = 0.01
+HALF_DZ = 0.01   # default; --half_dz
 COL_BINS = np.linspace(-0.1, 1.2, 53)
 
 
@@ -91,7 +95,7 @@ def plot_Mz(B, F, zmap, reg, out, plt):
     plt.close(fig)
 
 
-def plot_colour(B, F, zmap, reg, out, plt):
+def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ):
     n = len(ZF_SHELLS)
     fig, ax = plt.subplots(3, n, figsize=(3.0 * n, 8.5), sharex=True)
     cen = 0.5 * (COL_BINS[1:] + COL_BINS[:-1])
@@ -100,12 +104,26 @@ def plot_colour(B, F, zmap, reg, out, plt):
     print(f"{'Zf':>5} {'Zb':>6} {'M_FAINT range':>16} {'n_F(Zf)':>8} {'n_donor':>8} "
           f"{'ratio':>6} | {'M_ctrl range':>16} {'n_B(Zf)':>8} {'n_B(Zb)':>8} {'ratio':>6}")
     for j, zf in enumerate(ZF_SHELLS):
-        zf0, zf1 = zf - HALF_DZ, zf + HALF_DZ
+        zf0, zf1 = zf - half_dz, zf + half_dz
         zb0, zb1 = float(zmap.zbright(zf0)), float(zmap.zbright(zf1))
         zb = float(zmap.zbright(zf))
         Vf, Vb = shell_volume(zf0, zf1), shell_volume(zb0, zb1)
-        M_lo, M_hi = zmap.m_bright - zmap.g(zf), zmap.m_faint - zmap.g(zf)  # FAINT range at zf
-        C_lo, C_hi = M_lo - 0.5, M_lo                                        # control bin
+        # Volume-limited ranges: a galaxy of magnitude M is in a flux-limited
+        # sample at redshift z if m_bright - g(z) < M < m_lim - g(z), and g
+        # increases with z, so the common range over a shell uses its edges.
+        M_lo = zmap.m_bright - zmap.g(zf0)       # FAINT bright edge, near side of shell
+        M_hi = zmap.m_faint - zmap.g(zf1)        # FAINT faint edge, far side of shell
+        C_hi = zmap.m_bright - zmap.g(zf1)       # BRIGHT limit, far side of shell
+        C_lo = C_hi - 0.5
+        # completeness checks: BRIGHT limit at the far edge of the donor shell
+        M_donor = zmap.m_bright - zmap.g(zb1)
+        if M_hi <= M_lo:
+            print(f"  z_f={zf}: no M_SHAM range is FAINT at every z in the shell; skipped")
+            for k in range(3):
+                ax[k, j].set_visible(False)
+            continue
+        assert M_hi <= M_donor + 1e-6 and C_hi <= M_donor + 1e-6, \
+            "donor shell not complete over the comparison range"
 
         inF = (F['Z'] >= zf0) & (F['Z'] < zf1)
         inBf = (B['Z'] >= zf0) & (B['Z'] < zf1)
@@ -128,11 +146,12 @@ def plot_colour(B, F, zmap, reg, out, plt):
         a = ax[0, j]
         a.step(cen, hC1 / max(hC1.sum(), 1e-30), where='mid', color='C0', label=f'BRIGHT z={zf:.2f}')
         a.step(cen, hC2 / max(hC2.sum(), 1e-30), where='mid', color='C3', label=f'BRIGHT z={zb:.3f}')
-        a.set_title(f'z_f={zf:.2f}  ctrl M in [{C_lo:.1f},{C_hi:.1f}]', fontsize=8)
+        a.set_title(f'z_f=[{zf0:.2f},{zf1:.2f}] z_b=[{zb0:.3f},{zb1:.3f}]\n'
+                    f'ctrl M in [{C_lo:.2f},{C_hi:.2f}]', fontsize=8)
         a = ax[1, j]
         a.step(cen, hF / max(hF.sum(), 1e-30), where='mid', color='C2', label=f'FAINT z={zf:.2f}')
         a.step(cen, hD / max(hD.sum(), 1e-30), where='mid', color='C3', label=f'donor z={zb:.3f}')
-        a.set_title(f'M in [{M_lo:.1f},{M_hi:.1f}]', fontsize=8)
+        a.set_title(f'M in [{M_lo:.2f},{M_hi:.2f}]', fontsize=8)
         a = ax[2, j]
         with np.errstate(divide='ignore', invalid='ignore'):
             a.step(cen, np.where(hD > 0, hF / hD, np.nan), where='mid', color='k',
@@ -148,7 +167,8 @@ def plot_colour(B, F, zmap, reg, out, plt):
     ax[0, 0].set_ylabel('evolution control\n(normalised)')
     ax[1, 0].set_ylabel('FAINT vs donor\n(normalised)')
     ax[2, 0].set_ylabel('density ratio')
-    fig.suptitle(f'Region {reg}: FAINT at z_f vs BRIGHT donors at z_b (fixed M_SHAM)')
+    fig.suptitle(f'Region {reg}: FAINT at z_f vs BRIGHT donors at z_b '
+                 f'(fixed M_SHAM, volume-limited in each shell)')
     fig.tight_layout()
     fig.savefig(out, dpi=130)
     plt.close(fig)
@@ -166,7 +186,7 @@ def plot_fibre(F, reg, out, plt):
     sers = F['SERSIC']
     bins = np.linspace(-1.3, 1.2, 26)
     bc = 0.5 * (bins[1:] + bins[:-1])
-    for lo, hi, col in ((0, 1.5, 'w'), (1.5, 3.0, 'y'), (3.0, 99, 'r')):
+    for lo, hi, col in ((0, 1.5, 'k'), (1.5, 3.0, 'C1'), (3.0, 99, 'r')):
         m = (sers >= lo) & (sers < hi)
         med = [np.nanmedian(dfib[m & (lsr >= b0) & (lsr < b1)])
                if np.sum(m & (lsr >= b0) & (lsr < b1)) > 50 else np.nan
@@ -205,6 +225,8 @@ def main():
     ap.add_argument('--bright', default=str(BGS_CAT))
     ap.add_argument('--reg', default='both', choices=('N', 'S', 'both'))
     ap.add_argument('--outdir', default='.')
+    ap.add_argument('--half_dz', type=float, default=HALF_DZ,
+                    help='half-width of the Zfaint shells')
     args = ap.parse_args()
     import matplotlib
     matplotlib.use('Agg')
@@ -230,7 +252,8 @@ def main():
         bad = (F['MSHAM'] < lo - 1e-3) | (F['MSHAM'] > hi + 1e-3)
         print(f"  FAINT outside M_SHAM limits: {bad.sum()}")
         plot_Mz(B, F, zmap, reg, outdir / f'faint_bright_Mz_{reg}.png', plt)
-        plot_colour(B, F, zmap, reg, outdir / f'faint_bright_colour_{reg}.png', plt)
+        plot_colour(B, F, zmap, reg, outdir / f'faint_bright_colour_{reg}.png', plt,
+                    half_dz=args.half_dz)
         plot_fibre(F, reg, outdir / f'faint_fibre_{reg}.png', plt)
         print(f"  wrote figures to {outdir}")
 
