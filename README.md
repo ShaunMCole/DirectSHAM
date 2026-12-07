@@ -34,9 +34,9 @@ default model. The suffix records the assembly-history proxies: `_hm_ahm` means
 `Halfmass_Scale` for both colour and α_v (see *Assembly-history proxies*).
 
 Lightcone model files live in a parallel directory,
-`/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov/lightcone_sig_lgv{REF}_{SLOPE}_fc{FC}_al{AL}/`.
-The lightcone has **not yet been rebuilt** for the current default model
-(the CWR version is under `6thOct/lightcone_sig_lgv0.18_0.30_fc0.00_al0.00/`).
+`/global/cfs/cdirs/desi/users/smcole/DirectSHAM/16thNov/lightcone_sig_lgv{REF}_{SLOPE}_fc{FC}_al{AL}{suffix}/`,
+e.g. `lightcone_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/` for the current default
+(built Dec 3 2026; the CWR version is under `6thOct/lightcone_sig_lgv0.18_0.30_fc0.00_al0.00/`).
 
 ## Getting started (new users / new simulations)
 
@@ -84,7 +84,8 @@ choices in `make_mock.py` can be varied without it.
 colour (adopted Dec 2 2026). Red/blue clustering is very good for
 −20.5 ≲ M_r ≲ −18.5; residuals are a too-small red–blue gap at M_r < −21.5 and
 too-weak red ξ₂ on 2–6 Mpc/h at the faint end, consistent with no explicit
-satellite-quenching term.
+satellite-quenching term. A second observer seed (obs_seed=123) and the
+seven-snapshot lightcone have been built for this model (Dec 3 2026).
 
 ## Pipeline scripts
 
@@ -109,7 +110,7 @@ satellite-quenching term.
 
 ### Lightcone mock construction
 
-Produces an onion-shell lightcone mock by stacking cut-sky mocks from six
+Produces an onion-shell lightcone mock by stacking cut-sky mocks from seven
 Uchuu snapshots.  The observer is always at the box centre (obs_seed=0);
 all snapshots share this position so the geometry is consistent.  Shell
 boundaries are applied to the real-space redshift Z (not Zobs).
@@ -143,6 +144,9 @@ cd ~/DirectSHAM/pipeline
 #    the cut-sky checkpoint). Resumable; split across two nodes if wanted:
 bash run_lightcone.sh --stage checkpoint --snaps "50 47 45 43"
 bash run_lightcone.sh --stage checkpoint --snaps "41 40 39"
+#    The subhalo count grows with redshift: snapshot 40 (2.37e9 subhaloes)
+#    runs out of memory at --mem=400GB, so request the whole node (--mem=0)
+#    for snapshots 40 and 39.
 # 2. Shell mocks, N then S for each snapshot (login node)
 bash run_lightcone.sh --stage mock
 # 3. Assemble lightcone and split NGC/SGC (login node)
@@ -176,7 +180,7 @@ cuts gives wrong dN/dz and biased clustering.
 | `measure_mock_clustering.py` | compute | Mock clustering: same cuts to mock and randoms, unit weights, Zobs→Z, njack=0 |
 | `measure_mock_clustering_colour.py` | compute | Red/blue colour-split mock clustering; colour cut applied to both mock AND randoms |
 | `measure_clustering_mstar.py` | compute | Data and mock xi for Mr/CIGALE/FSF stellar mass threshold samples; `--sfq {sf,passive}` applies log(sSFR)=-11 cut to galaxies AND randoms |
-| `measure_wp_cigale_bins.py` | compute | w(r_p) for all 19 KP CIGALE stellar mass × redshift bins; uses LOGM (CIGALE) column, not LOGMSTAR (FSF) |
+| `measure_wp_cigale_bins.py` | compute | w(r_p) for all 19 KP CIGALE stellar mass × redshift bins; uses LOGM (CIGALE) column, not LOGMSTAR (FSF). `--mode mock --real_space` instead measures the mock real-space ξ(r) (sample selected and positioned on the real-space Z; randoms cut identically) into `<bin>_real/`, for the Table 2 bias |
 | `measure_lss_clustering.py` | compute | LSS large-scale sample clustering (Mr_LSS - 5log h < -20.7, 0.1 < z < 0.3; no K- or e-correction). `--cutsky` for cut-sky mock |
 | `run_all_clustering.sh` | compute | Luminosity-threshold clustering for all 5 standard Mr samples; data (skipped if already present; `--skip_data`) and mock (`--skip_mock`). Defaults = current default model |
 | `run_sfq_clustering.sh` | compute | Drives all 20 SF/passive clustering runs (5 samples × 2 splits × data+mock) |
@@ -205,7 +209,7 @@ cuts gives wrong dN/dz and biased clustering.
 | `check_halo_completeness.py` | — | Diagnostic: checks whether each Uchuu halo file is self-contained with respect to parent-satellite relationships; run once after a new snapshot is downloaded |
 | `plot_cigale_bin_clustering.py` | — | s²ξ₀(s): data vs mock for all 19 KP CIGALE bins; 3×2 panel layout |
 | `plot_cigale_bin_wp.py` | — | w(r_p): data vs mock for all 19 KP CIGALE bins; 3×2 panel layout |
-| `compute_cigale_stats.py` | — | Bias from ξ₀(s), median halo masses and satellite fractions for all 19 KP CIGALE bins; outputs LaTeX table |
+| `compute_cigale_stats.py` | — | Median halo masses, satellite fractions and bias for all 19 KP CIGALE bins; LaTeX table. Default: bias from ξ₀(s) with the Kaiser factor. `--real_space` (**Table 2**): bias from the mock real-space ξ(r) = b² D² ξ_lin(r), fitted over 10–40 Mpc/h, mock only |
 | `compute_cigale_stats_wp.py` | — | Bias from w(r_p) via Abel transform; b² = w(r_p)/w_lin(r_p) fitted over 2–20 Mpc/h; LaTeX table output |
 
 ### Orchestration
@@ -450,16 +454,29 @@ python pipeline/add_stellar_masses.py \
 # 7. Propagate stellar masses to mocks, randoms and data subsets (compute node)
 bash pipeline/propagate_stellar_masses.sh
 
-# 8. Measure stellar mass clustering (compute node)
-bash pipeline/run_sfq_clustering.sh
+# 8. Measure stellar mass and SF/Q clustering (compute node)
+bash pipeline/run_mstar_clustering.sh      # [data|mock], default both
+bash pipeline/run_sfq_clustering.sh        # [data|mock], default both
 
 # 9. Measure KP CIGALE bin clustering (compute node)
 bash pipeline/run_cigale_clustering.sh
 
 # 10. Measure LSS large-scale clustering (compute node)
-python pipeline/measure_lss_clustering.py --mode data
-python pipeline/measure_lss_clustering.py --mode mock          # lightcone
-python pipeline/measure_lss_clustering.py --mode mock --cutsky # cut-sky
+python pipeline/measure_lss_clustering.py                      # lightcone mock + data
+python pipeline/measure_lss_clustering.py --cutsky --mock_only # cut-sky mock
+
+# 11. Table 2: mock real-space xi(r) for the KP CIGALE bins, then the table
+python pipeline/measure_wp_cigale_bins.py --mode mock --real_space   # compute
+python pipeline/compute_cigale_stats.py --real_space                 # login
+```
+
+Long or unattended compute steps can go to the batch queue instead of an
+interactive node (a regular-queue node has its full memory), e.g.
+```bash
+sbatch -q regular -C cpu -A desi -N 1 -t 04:00:00 -J xi_real -o $SCRATCH/xi_real_%j.log \
+  --wrap "source /global/common/software/desi/users/adematti/cosmodesi_environment.sh main; \
+export PYTHONPATH=:\$SCRATCH/LSS/py:\$HOME/DirectSHAM/pipeline:\$PYTHONPATH; \
+cd \$HOME/DirectSHAM/pipeline && python measure_wp_cigale_bins.py --mode mock --real_space"
 ```
 
 ## Data locations (NERSC)
