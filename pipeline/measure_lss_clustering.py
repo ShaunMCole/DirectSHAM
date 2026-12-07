@@ -50,7 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (
     DEFAULT_SIG_LGV_REF, DEFAULT_SIG_LGV_SLOPE,
     DEFAULT_F_COLOUR, DEFAULT_ALPHA, DEFAULT_OBS_SEED,
-    DATA_DATE_DIR, cosmo_uchuu,
+    DATA_DATE, DATA_DATE_DIR, cosmo_uchuu,
 )
 from pipeline_utils import make_paths, make_lightcone_paths, setup_logging
 
@@ -287,7 +287,7 @@ def main():
         data_outdir.mkdir(parents=True, exist_ok=True)
 
         for cap in args.regions:
-            dat_path = DATA_DATE_DIR / f"BGS_BRIGHT_6thOct_{cap}.fits"
+            dat_path = DATA_DATE_DIR / f"BGS_BRIGHT_{DATA_DATE}_{cap}.fits"
             if not dat_path.exists():
                 log.error(f"Data catalogue not found: {dat_path}")
                 sys.exit(1)

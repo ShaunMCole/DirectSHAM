@@ -13,6 +13,12 @@ where beta = f/b and f ~ Omega_m(z)^0.6.
 Median host halo masses and satellite fractions are computed from the mock
 catalogues (which carry Mhost and pid from the checkpoint files).
 
+With --real_space the bias is instead fitted to the mock's real-space
+xi(r), measured by measure_wp_cigale_bins.py --mode mock --real_space:
+    xi(r) = b^2 * D(z)^2 * xi_lin(r, z=0)
+with no Kaiser factor. Data biases are not computed in this mode (the data
+have no real-space positions); Table 2 reports mock quantities only.
+
 Output: a LaTeX table printed to stdout.
 
 Usage
@@ -22,6 +28,9 @@ python compute_cigale_stats.py
 
 # Skip bias fitting (useful while clustering runs are still in progress):
 python compute_cigale_stats.py --no_bias
+
+# Table 2: bias from the mock's real-space xi(r):
+python compute_cigale_stats.py --real_space
 """
 
 import argparse
@@ -176,6 +185,14 @@ def fit_bias(s, xi0, z_eff, xi0_err=None):
                            sigma=sigma, absolute_sigma=True)
     return float(popt[0]), float(np.sqrt(pcov[0, 0]))
 
+def fit_bias_real(r, xi, z_eff):
+    """Fit xi(r) = b^2 D(z)^2 xi_lin(r) over [S_MIN, S_MAX] (real space)."""
+    growth = cosmo.scale_independent_growth_factor(z_eff)
+    keep   = (r >= S_MIN) & (r <= S_MAX) & np.isfinite(xi)
+    model  = lambda r, b: b**2 * xi_lin(r)
+    popt, pcov = curve_fit(model, r[keep], xi[keep] / growth**2, p0=[1.5])
+    return float(popt[0]), float(np.sqrt(pcov[0, 0]))
+
 # =============================================================================
 # Clustering file helpers
 # =============================================================================
@@ -200,6 +217,14 @@ def mock_clustering_file(zmin, zmax, mmin, mmax):
         f"_default_log_njack0_nran1_split20.npy"
     )
     return smu_dir / pattern
+
+def mock_real_clustering_file(zmin, zmax, mmin, mmax):
+    """Real-space GCcomb result. Globbed because xirunpc.py drops trailing
+    zeros from the z limits in its file names (e.g. 0.240 -> 0.24)."""
+    smu_dir = MOCK_CLUSTERING_BASE / (sample_tag(zmin, zmax, mmin, mmax) + "_real") / "smu"
+    hits = sorted(smu_dir.glob(
+        "allcounts_BGS_BRIGHT_GCcomb_*_default_log_njack0_nran1_split20.npy"))
+    return hits[0] if hits else smu_dir / "allcounts_BGS_BRIGHT_GCcomb_MISSING.npy"
 
 def load_result(path):
     path = Path(path)
@@ -288,6 +313,9 @@ def parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--no_bias', action='store_true',
                    help='Skip bias fitting (use when clustering runs are not yet complete)')
+    p.add_argument('--real_space', action='store_true',
+                   help='Fit the bias to the mock real-space xi(r) (no Kaiser factor); '
+                        'skips the data')
     return p.parse_args()
 
 
@@ -311,7 +339,15 @@ def main():
         b_data = b_data_err = np.nan
         b_mock = b_mock_err = np.nan
 
-        if not args.no_bias:
+        if not args.no_bias and args.real_space:
+            mr = load_result(mock_real_clustering_file(zmin, zmax, mmin, mmax))
+            if mr is not None:
+                r_m, xi_m = extract_monopole(mr, return_err=False)
+                b_mock, b_mock_err = fit_bias_real(r_m, xi_m, zeff)
+                print(f"  Mock  bias (real space): {b_mock:.3f} +/- {b_mock_err:.3f}")
+            else:
+                print(f"  Mock  bias (real space): not available")
+        elif not args.no_bias:
             # Data bias
             dr = load_result(data_clustering_file(zmin, zmax, mmin, mmax))
             if dr is not None:
@@ -343,7 +379,8 @@ def main():
     # -------------------------------------------------------------------------
     # LaTeX table
     # -------------------------------------------------------------------------
-    print("\n\n% LaTeX table of CIGALE stellar mass bin samples")
+    print("\n\n% LaTeX table of CIGALE stellar mass bin samples"
+          + (" (bias from mock real-space xi(r))" if args.real_space else ""))
     if args.no_bias:
         print(r"\setlength{\tabcolsep}{5pt}")
         print(r"\begin{tabular}{cccccc}")

@@ -29,7 +29,7 @@ from config import (DATA_DATE_DIR,
 # Samples
 # =============================================================================
 
-DATA_CLUSTERING_DIR = Path("/global/cfs/cdirs/desi/users/smcole/DirectSHAM/6thOct/clustering/data")
+DATA_CLUSTERING_DIR = DATA_DATE_DIR / "clustering" / "data"
 
 SAMPLES = [
     dict(cig_cut=11.10, fsf_cut=11.45, zmin=0.02, zmax=0.42),
@@ -282,11 +282,8 @@ def main():
     if args.savefig:
         outpath = args.savefig
     else:
-        model_tag = (f"seed{args.obs_seed:03d}_sig_lgv"
-                     f"{args.sig_lgv_ref:.2f}_{args.sig_lgv_slope:.2f}"
-                     f"_fc{args.f_colour:.2f}_al{args.alpha:.2f}")
-        outdir = (DATA_DATE_DIR / "N_neigh_lum50" / model_tag
-                  / "diagnostics" / "stellar_masses")
+        # model_dir includes the assembly-proxy suffix (e.g. _hm_ahm)
+        outdir = Path(paths["model_dir"]) / "diagnostics" / "stellar_masses"
         outdir.mkdir(parents=True, exist_ok=True)
         outpath = str(outdir / "clustering_mstar_5panel")
 

@@ -79,7 +79,8 @@ def data_npy(cig_cut, zmin, zmax, sfq):
     return smu / pat
 
 def mock_npy(cig_cut, zmin, zmax, sfq, paths):
-    tag = f"Mcig{cig_cut}_z{zmin:.2f}-{zmax:.2f}_{sfq}"
+    # measure_clustering_mstar.py writes mock directories with 3-decimal z limits
+    tag = f"Mcig{cig_cut}_z{zmin:.3f}-{zmax:.3f}_{sfq}"
     smu = Path(paths["model_dir"]) / "clustering" / tag / "smu"
     pat = (f"allcounts_BGS_BRIGHT_GCcomb_{zmin:.2f}_{zmax:.2f}"
            f"_default_log_njack0_nran1_split20.npy")
@@ -248,11 +249,8 @@ def main():
     if args.savefig:
         outpath = args.savefig
     else:
-        model_tag = (f"seed{args.obs_seed:03d}_sig_lgv"
-                     f"{args.sig_lgv_ref:.2f}_{args.sig_lgv_slope:.2f}"
-                     f"_fc{args.f_colour:.2f}_al{args.alpha:.2f}")
-        outdir = (DATA_DATE_DIR / "N_neigh_lum50" / model_tag
-                  / "diagnostics" / "stellar_masses")
+        # model_dir includes the assembly-proxy suffix (e.g. _hm_ahm)
+        outdir = Path(paths["model_dir"]) / "diagnostics" / "stellar_masses"
         outdir.mkdir(parents=True, exist_ok=True)
         outpath = str(outdir / "clustering_sfq_5panel")
 

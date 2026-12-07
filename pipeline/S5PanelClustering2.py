@@ -271,6 +271,7 @@ def main():
                                  color=cols_data[ell], ms=1.5, zorder=10,
                                  label=labels[ell])
                 legend_handles.append(h)
+        n_data = len(legend_handles)
 
         # --- Mock 1 (seed000, unless seed2_only) ---
         if not args.seed2_only:
@@ -327,9 +328,12 @@ def main():
             bbox=dict(boxstyle='round,pad=0.2', fc='white', alpha=0.7, ec='none'),
         )
 
-        # Legend — first panel only
+        # Legend — data in the first panel, mocks in the second
         if i == 0:
-            ax.legend(handles=legend_handles, fontsize=7,
+            ax.legend(handles=legend_handles[:n_data], fontsize=7,
+                      loc='upper left', framealpha=0.8)
+        elif i == 1:
+            ax.legend(handles=legend_handles[n_data:], fontsize=7,
                       loc='upper left', framealpha=0.8)
 
         ax.axhline(0, color='k', lw=0.7, ls='--')

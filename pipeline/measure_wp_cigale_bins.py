@@ -74,6 +74,18 @@ python measure_wp_cigale_bins.py --mode data --zmin 0.043 --zmax 0.068 \\
 
 # Force recreation of catalogue files even if they exist:
 python measure_wp_cigale_bins.py --mode data --force_cuts
+
+# Real-space xi(r) of the mock for the Table 2 bias (no RSD):
+python measure_wp_cigale_bins.py --mode mock --real_space
+
+Real-space mode (--real_space, mock only)
+-----------------------------------------
+Uses the real-space subhalo redshift Z, rather than the redshift-space Zobs,
+both to select the sample and as the line-of-sight position, and measures
+xi(s, mu) with the standard log binning (corr_type smu). With no peculiar
+velocities xi is isotropic, so its monopole is the real-space xi(r).
+The randoms receive identical redshift and stellar-mass cuts. Output goes to
+clustering/<sample_tag>_real/, separate from the redshift-space results.
 """
 
 import argparse
@@ -194,23 +206,33 @@ def parse_args():
                         "beneath it)")
     p.add_argument("--lss_script", type=str, default=None,
                    help=f"Path to xirunpc.py (default: {LSS_SCRIPT})")
-    return p.parse_args()
+    p.add_argument("--real_space", action="store_true",
+                   help="Mock only: measure the real-space xi(r) (smu, real-space "
+                        "Z positions) instead of w(rp). Output in <tag>_real/.")
+    args = p.parse_args()
+    if args.real_space and args.mode != "mock":
+        p.error("--real_space requires --mode mock (the data have no real-space positions)")
+    return args
 
 
 # =============================================================================
 # Sample selection
 # =============================================================================
 
-def apply_cuts(infile, outfile, zmin, zmax, mstar_lo, mstar_hi, is_mock, log):
+def apply_cuts(infile, outfile, zmin, zmax, mstar_lo, mstar_hi, is_mock, log,
+               real_space=False):
     """
     Apply redshift and CIGALE stellar mass bin cuts (using LOGM column);
-    write trimmed catalogue. For mocks: rename Zobs→Z for xirunpc.py.
+    write trimmed catalogue. For mocks: rename Zobs→Z for xirunpc.py, unless
+    real_space, in which case the real-space Z is kept and Zobs dropped.
+    Randoms (no Zobs column) are cut on Z in either case.
     """
     log.info(f"  Reading {Path(infile).name}")
     cat = Table.read(str(infile))
     log.info(f"    {len(cat):,} rows")
 
-    z_col = "Zobs" if ("Zobs" in cat.colnames and is_mock) else "Z"
+    use_zobs = is_mock and not real_space and "Zobs" in cat.colnames
+    z_col = "Zobs" if use_zobs else "Z"
     mask  = (cat[z_col] >= zmin) & (cat[z_col] <= zmax)
 
     if "LOGM" in cat.colnames:
@@ -224,11 +246,15 @@ def apply_cuts(infile, outfile, zmin, zmax, mstar_lo, mstar_hi, is_mock, log):
     if "WEIGHT" not in cat_cut.colnames:
         cat_cut["WEIGHT"] = np.ones(len(cat_cut), dtype=np.float32)
 
-    # Rename Zobs→Z for mocks (xirunpc.py always uses Z)
+    # xirunpc.py always uses Z: redshift space → Zobs becomes Z;
+    # real space → keep the real-space Z and drop Zobs
     if is_mock and "Zobs" in cat_cut.colnames:
-        if "Z" in cat_cut.colnames:
-            cat_cut.remove_column("Z")
-        cat_cut.rename_column("Zobs", "Z")
+        if real_space:
+            cat_cut.remove_column("Zobs")
+        else:
+            if "Z" in cat_cut.colnames:
+                cat_cut.remove_column("Z")
+            cat_cut.rename_column("Zobs", "Z")
 
     log.info(f"    After cuts: {len(cat_cut):,} rows")
     cat_cut.write(str(outfile), format="fits", overwrite=True)
@@ -242,6 +268,13 @@ def catalogues_exist(basedir, regions):
         expected.append(basedir / f"BGS_BRIGHT_{cap}_clustering.dat.fits")
         expected.append(basedir / f"BGS_BRIGHT_{cap}_0_clustering.ran.fits")
     return all(f.exists() for f in expected)
+
+
+def output_exists_real(outdir):
+    """Real-space mode: True if the GCcomb smu .npy already exists.
+    Globbed because xirunpc.py drops trailing zeros from the z limits."""
+    return any((outdir / "smu").glob(
+        "allcounts_BGS_BRIGHT_GCcomb_*_default_log_njack0_nran1_split20.npy"))
 
 
 def output_exists(outdir, zmin, zmax, is_mock, njack):
@@ -283,8 +316,9 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
 
     # Sample tag matches what measure_clustering_mstar.py would produce for
     # the same bin so that the clustering/ directory is shared.
+    real_space = getattr(args, "real_space", False)
     bin_tag = (f"Mcig{mstar_lo:.1f}-{mstar_hi:.1f}"
-               f"_z{zmin:.3f}-{zmax:.3f}")
+               f"_z{zmin:.3f}-{zmax:.3f}" + ("_real" if real_space else ""))
     log.info(f"\n{'='*60}")
     log.info(f"Bin: {bin_tag}  pimax={pimax:.0f} Mpc/h")
     log.info(f"{'='*60}")
@@ -298,9 +332,10 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
         outdir = DATA_DATE_DIR / "clustering" / "data" / bin_tag
 
     # Skip entirely if the GCcomb output file already exists
-    if not args.force_cuts and output_exists(outdir, zmin, zmax, is_mock,
-                                             args.njack):
-        log.info("  rppi output already exists — skipping bin")
+    done = (output_exists_real(outdir) if real_space
+            else output_exists(outdir, zmin, zmax, is_mock, args.njack))
+    if not args.force_cuts and done:
+        log.info("  output already exists — skipping bin")
         return True
 
     basedir = outdir / "catalogues"
@@ -341,7 +376,8 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
                     sys.exit(1)
 
         for src, dst in pairs:
-            apply_cuts(src, dst, zmin, zmax, mstar_lo, mstar_hi, is_mock, log)
+            apply_cuts(src, dst, zmin, zmax, mstar_lo, mstar_hi, is_mock, log,
+                       real_space=real_space)
 
     # ------------------------------------------------------------------
     # Step 2: Symlink parent catalogues (data mode only)
@@ -368,12 +404,17 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
     # In both cases the .npz is written to a temporary directory and cleaned
     # up automatically when the script exits.
     # ------------------------------------------------------------------
-    log.info("  Step 3: Running xirunpc.py (corr_type=rppi)")
-
-    edges_file = make_edges_file(pimax, tmpdir)
-    log.info(f"    Edges file: {edges_file}  "
-             f"(rp: {RP_EDGES[0]:.3f}–{RP_EDGES[-1]:.3f} Mpc/h, "
-             f"pi: ±{pimax:.0f} Mpc/h)")
+    if real_space:
+        corr_type, bin_type = "smu", "log"
+        log.info("  Step 3: Running xirunpc.py (corr_type=smu, real space)")
+    else:
+        corr_type = "rppi"
+        log.info("  Step 3: Running xirunpc.py (corr_type=rppi)")
+        edges_file = make_edges_file(pimax, tmpdir)
+        bin_type = str(edges_file)
+        log.info(f"    Edges file: {edges_file}  "
+                 f"(rp: {RP_EDGES[0]:.3f}–{RP_EDGES[-1]:.3f} Mpc/h, "
+                 f"pi: ±{pimax:.0f} Mpc/h)")
 
     env = os.environ.copy()
     env["PYTHONPATH"] = f":{LSS_PY}:{env.get('PYTHONPATH', '')}"
@@ -386,10 +427,10 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
         "--tracer",      "BGS_BRIGHT",
         "--basedir",     str(basedir),
         "--region",      *args.regions,
-        "--corr_type",   "rppi",
+        "--corr_type",   corr_type,
         "--njack",       njack,
         "--weight_type", weight_type,
-        "--bin_type",    str(edges_file),
+        "--bin_type",    bin_type,
         "--zlim",        f"{zmin:.3f}", f"{zmax:.3f}",
         "--nran",        "1",
         "--outdir",      str(outdir),
@@ -406,7 +447,7 @@ def run_bin(zmin, zmax, mstar_lo, mstar_hi, pimax, args, paths,
         return False
 
     log.info(f"  Completed in {time.time()-t0:.1f}s")
-    log.info(f"  rppi output: {outdir}/rppi/")
+    log.info(f"  output: {outdir}/{corr_type}/")
     return True
 
 

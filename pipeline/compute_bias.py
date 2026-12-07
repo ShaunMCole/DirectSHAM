@@ -424,12 +424,14 @@ def main():
     for ss in SUBSETS:
 
         r = results[ss['subset']]
+        # Mock: open squares on a thin dashed line, drawn beneath the data
         ax.plot(r['mr'], r['b_mock'],
-                's--', color=ss['mock_color'], ms=5, lw=1.2,
+                's--', color=ss['mock_color'], ms=6, lw=0.8,
+                mfc='none', mew=0.9, zorder=2,
                 label=rf"{ss['label']} mock")
         ax.errorbar(r['mr'], r['b_data'], yerr=r['b_data_err'],
-                    fmt='o', color=ss['data_color'], ms=3.5, capsize=3, lw=1.2,
-                    label=f"{ss['label']} data")
+                    fmt='o', color=ss['data_color'], ms=3, capsize=2, lw=1.0,
+                    zorder=3, label=f"{ss['label']} data")
 
     ax.set_xlabel(r'$M_r$ threshold')
     ax.set_ylabel(r'Linear bias $b$')
