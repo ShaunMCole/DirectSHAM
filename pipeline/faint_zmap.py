@@ -104,9 +104,13 @@ class FaintBrightZMap:
             raise RuntimeError("Zbright(Zfaint) not monotonic")
 
     def g(self, z):
-        """g(z) = DM(z) + k(z, ref colour) - Q (z - 0.1); M_SHAM = m - g(z)."""
+        """g(z) = DM(z) + k(z, ref colour) - Q (z - 0.1); M_SHAM = m - g(z).
+
+        Accepts a scalar or an array (kcorrections.k needs an array)."""
         z = np.asarray(z, dtype=float)
-        return (cosmo.distmod(z).value + self._kfunc(z) - self.Q * (z - 0.1))
+        z1 = np.atleast_1d(z)
+        out = cosmo.distmod(z1).value + self._kfunc(z1) - self.Q * (z1 - 0.1)
+        return out[0] if z.ndim == 0 else out.reshape(z.shape)
 
     def zbright(self, zfaint):
         """Zbright for given Zfaint (linear interpolation; NaN outside table)."""
