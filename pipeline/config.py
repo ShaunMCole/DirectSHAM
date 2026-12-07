@@ -117,6 +117,12 @@ SELECTION = {
     },
 }
 
+# BGS-FAINT apparent-magnitude faint limit (r < this, with r >= the BRIGHT limit
+# above), per photometric region. Used by faint_zmap.py.
+# NOTE: North set equal to South for now; confirm whether the North limit
+# carries the same +0.04 offset as the BRIGHT limit (19.54 vs 19.50).
+BGSFAINT_RMAG_LIMIT = {"N": 20.175, "S": 20.175}
+
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
 # South: inside official mask AND NOT North.
