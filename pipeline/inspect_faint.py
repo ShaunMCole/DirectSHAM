@@ -115,11 +115,17 @@ def main():
         data = {}
         keep = {'BGS_TARGET', 'PHOTSYS', 'FLUX_R', 'MW_TRANSMISSION_R',
                 'FIBERFLUX_R', 'FIBERTOTFLUX_R', 'Z', 'ZWARN', 'DELTACHI2'}
+        # A row subsample is read in one pass (all columns): FITS tables are
+        # stored row by row, so reading scattered rows column by column
+        # re-reads most of the file once per column. The full table is
+        # read column by column to keep memory down.
+        tab = h.read(rows=rows) if rows is not None else None
         for c in cols:
-            x = h.read(columns=[c], rows=rows)[c]
-            print(summarise(c, x))
+            x = tab[c] if tab is not None else h.read(columns=[c])[c]
+            print(summarise(c, x), flush=True)
             if c in keep:
                 data[c] = x
+        del tab
 
     print(f"\n=== 2. BGS_TARGET bits (source: {BITS_SOURCE}) ===")
     if 'BGS_TARGET' not in data:
