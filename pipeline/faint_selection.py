@@ -14,9 +14,11 @@ North limits are the South limits + 0.04 (BASS-DECaLS offset, Hahn et al.
 Sec. 2.1), except the upper r limit, which is 20.22 (+0.045) in the North.
 Only the limits are offset; magnitudes are used as measured.
 
-Objects whose colour c is undefined (non-positive W1 flux, ~0.1% of FAINT)
-are put in the c >= 0 branch here; make_faint_catalogue.py reports whether the
-targeted FAINT objects with undefined c are consistent with that.
+Objects whose colour c is undefined (non-positive W1 flux, ~0.04% of FAINT
+with redshifts) are put in the c < 0 branch (r_fib < 20.75 + offset). This is
+empirical: all 1337 such objects in the loa-v1 v2.1 FAINT clustering sample
+have r_fib below the c < 0 limit (none between it and the c >= 0 limit),
+consistent with W1 flux <= 0 giving W1 -> +inf, c -> -inf in targeting.
 """
 
 import sys
@@ -46,7 +48,7 @@ def rfib_limit(colour, reg):
     """Fibre-magnitude limit for each object in region reg."""
     blue, red = BGSFAINT_RFIB_LIMIT[reg]
     c = np.asarray(colour, dtype=np.float64)
-    return np.where(c < 0, blue, red)          # NaN colour -> red branch
+    return np.where((c < 0) | ~np.isfinite(c), blue, red)   # undefined c -> c < 0 branch
 
 
 def passes_faint(rmag, rfib, colour, reg, tol=0.0):

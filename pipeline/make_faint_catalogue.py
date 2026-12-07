@@ -151,6 +151,10 @@ def main():
 
     # ---- 5. rest-frame quantities (as Augment_BGS_cat.ipynb) --------------
     if not args.no_restframe:
+        # As in Augment_BGS_cat.ipynb with UseCosmicRedshift=False: the one
+        # default (heliocentric) redshift is used for everything.
+        if 'Zcos' not in dat.colnames:
+            dat['Zcos'] = dat['Z']
         ca.recompute_rest_col_mag(dat, ('N', 'S'), 'null', fresh=False, plot=False)
         log("rest-frame colours and absolute magnitudes added")
 
