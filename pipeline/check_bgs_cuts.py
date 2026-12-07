@@ -28,8 +28,14 @@ Usage
 
 import argparse
 
+import sys
+from pathlib import Path
+
 import fitsio
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import SELECTION, BGSFAINT_RFIB_LIMIT
 
 BIT = {'BGS_FAINT': 0, 'BGS_BRIGHT': 1, 'BGS_WISE': 2, 'BGS_FAINT_HIP': 3}
 COLS = ['BGS_TARGET', 'PHOTSYS', 'FLUX_G', 'FLUX_R', 'FLUX_Z', 'FLUX_W1',
@@ -124,7 +130,8 @@ def main():
             a = ax[0, j]
             a.hexbin(d['col'][m], d['rfib'][m], gridsize=150, bins='log',
                      extent=(-2, 3, 19.5, 22.2), mincnt=1)
-            a.plot([-2, 0, 0, 3], [20.75, 20.75, 21.5, 21.5], 'r-', lw=1)
+            lb, lr = BGSFAINT_RFIB_LIMIT[reg]
+            a.plot([-2, 0, 0, 3], [lb, lb, lr, lr], 'r-', lw=1)
             a.set_xlabel('(z-W1) - 1.2(g-r) + 1.2  [dered]')
             a.set_ylabel('r_fib [dered]')
             a.set_title(f'{reg} FAINT')
@@ -132,9 +139,10 @@ def main():
             a = ax[1, j]
             a.hexbin(d['r'][m], d['rfib'][m], gridsize=150, bins='log',
                      extent=(14, 19.7, 15, 24), mincnt=1)
+            off = SELECTION[reg]['faint'] - 19.5          # 0.04 North, 0 South
             rr = np.linspace(14, 19.6, 100)
-            a.plot(rr, np.where(rr < 17.8, 22.9 + rr - 17.8, 22.9), 'r-', lw=1)
-            a.axvline(19.5, color='r', lw=0.8, ls=':')
+            a.plot(rr, np.where(rr < 17.8, 22.9 + rr - 17.8, 22.9) + off, 'r-', lw=1)
+            a.axvline(SELECTION[reg]['faint'], color='r', lw=0.8, ls=':')
             a.set_xlabel('r [dered]')
             a.set_ylabel('r_fib [dered]')
             a.set_title(f'{reg} BRIGHT')

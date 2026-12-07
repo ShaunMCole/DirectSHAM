@@ -117,14 +117,22 @@ SELECTION = {
     },
 }
 
-# BGS-FAINT apparent-magnitude faint limit (r < this, with r >= the BRIGHT limit
-# above), per photometric region. Used by faint_zmap.py.
-# North (BASS/MzLS) limits carry the offset dr = r_BASS - r_DECaLS = 0.04 mag
-# applied in target selection (Hahn et al. 2023, Sec. 2.1), hence 19.54 for
-# BRIGHT. That predicts 20.215 for FAINT, but a 500k subsample of loa-v1 v2.1
-# BGS_ANY_full ends at 20.220; check_bgs_cuts.py gives the exact edge.
-# Provisional until that check is done.
+# BGS-FAINT selection limits (dereddened magnitudes), verified against
+# loa-v1 v2.1 BGS_ANY_full with check_bgs_cuts.py (Dec 7 2026). The FAINT
+# bright edge is the BRIGHT limit above (SELECTION[reg]['faint']).
+# North limits = South + 0.04 (BASS-DECaLS offset applied to the limits only,
+# Hahn et al. 2023 Sec. 2.1), except the upper r limit: 20.22 (+0.045).
+# The selection itself is coded once, in faint_selection.py.
 BGSFAINT_RMAG_LIMIT = {"N": 20.22, "S": 20.175}
+# Fibre-magnitude limits (Hahn et al. 2023 eq. 7): (c < 0, c >= 0),
+# c = (z - W1) - 1.2 (g - r) + 1.2
+BGSFAINT_RFIB_LIMIT = {"N": (20.79, 21.54), "S": (20.75, 21.50)}
+
+# BGS-FAINT working data: kept apart from DATA_DATE_DIR (the CWR BRIGHT tree).
+FAINT_DATA_DATE = "7thDec"
+FAINT_DATA_DIR  = DATA_DIR / f"FAINT_{FAINT_DATA_DATE}"
+BGS_ANY_CLUSTERING = DESI_LSS_BASE / "BGS_ANY_clustering.dat.fits"
+BGS_ANY_FULL       = DESI_LSS_BASE.parent / "BGS_ANY_full_HPmapcut.dat.fits"
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
