@@ -62,3 +62,25 @@ def passes_faint(rmag, rfib, colour, reg, tol=0.0):
     r_hi = BGSFAINT_RMAG_LIMIT[reg]
     return ((rmag >= r_lo - tol) & (rmag < r_hi + tol)
             & (rfib < rfib_limit(colour, reg) + tol))
+
+
+def check_faint_limits():
+    """Check that the FAINT r limits here (config.BGSFAINT_RMAG_LIMIT) and in
+    catalogue_analysis.selection(reg)['faint_FAINT'] (used for zfmax) agree,
+    and likewise the BRIGHT limits. Raises RuntimeError if not."""
+    import catalogue_analysis as ca
+    bad = []
+    for reg in ('N', 'S'):
+        S = ca.selection(reg)
+        if 'faint_FAINT' not in S:
+            bad.append(f"{reg}: catalogue_analysis.selection has no 'faint_FAINT' key")
+            continue
+        if abs(S['faint_FAINT'] - BGSFAINT_RMAG_LIMIT[reg]) > 1e-9:
+            bad.append(f"{reg}: FAINT limit {S['faint_FAINT']} (ca) vs "
+                       f"{BGSFAINT_RMAG_LIMIT[reg]} (config)")
+        if abs(S['faint'] - SELECTION[reg]['faint']) > 1e-9:
+            bad.append(f"{reg}: BRIGHT limit {S['faint']} (ca) vs "
+                       f"{SELECTION[reg]['faint']} (config)")
+    if bad:
+        raise RuntimeError("FAINT/BRIGHT limit mismatch:\n  " + "\n  ".join(bad))
+    print("FAINT and BRIGHT limits agree between config.py and catalogue_analysis")

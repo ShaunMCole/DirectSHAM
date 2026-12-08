@@ -13,18 +13,22 @@ Figures (one set per region; --reg N|S|both)
      M_SHAM vs z for BRIGHT and FAINT with the apparent-magnitude limits and
      arrows Zfaint -> Zbright at fixed M_SHAM (the donor mapping).
   2. faint_bright_colour_{reg}.png   (columns: Zfaint shells)
-     All samples are volume limited: each M_SHAM range is observable at every
-     redshift of its shell (limits evaluated at the shell edges).
-     row 1  evolution control: BRIGHT in the Zfaint shell vs BRIGHT in the
-            Zbright shell, in the 0.5-mag bin just brighter than the BRIGHT
-            limit at the far edge of the Zfaint shell (no fibre cut)
-     row 2  FAINT in the Zfaint shell vs BRIGHT donors in the Zbright shell,
-            M_SHAM from the BRIGHT limit at the near edge of the Zfaint shell
-            to the FAINT limit at its far edge (the range FAINT covers at every
-            redshift of the shell; the donors are complete over it too)
-     row 3  ratio of number densities n_FAINT / n_donor vs colour: the fibre-cut
-            selection fraction times any evolution (cf. row 1)
-     A table of densities and ratios is printed.
+     Selections use per-galaxy zmax (BRIGHT limit) and zfmax (FAINT limit),
+     computed with each galaxy's own K-correction (ca.compute_zmax), as in
+     the mock construction; M_SHAM is not used here.
+     row 1  evolution control: BRIGHT galaxies in the Zfaint shell and in the
+            donor shell that would be in BRIGHT at the far edge of the Zfaint
+            shell (zmax >= zf_hi)
+     row 2  FAINT galaxies in the Zfaint shell vs donors: BRIGHT galaxies in
+            the donor shell with zmax >= zb_hi (complete throughout it), each
+            weighted by the fraction of the Zfaint-shell volume in which it
+            would be FAINT (zmax <= z < zfmax)
+     row 3  number-density ratios vs colour; n_FAINT / n_donor is the
+            fibre-cut survival fraction times evolution (cf. the control)
+     The donor shell is placed at the mapping Zbright(Zfaint) or lower: a
+     low-z reference sample gives the zmax distribution of galaxies that
+     would be FAINT in the shell, and 'auto' lowers the shell top to its
+     0.1% quantile so that the donor set is complete. Tables printed.
   3. faint_fibre_{reg}.png
      (a) r_fib - r vs log10 SHAPE_R by Sersic class; (b),(c) r vs r_fib for the
      c<0 and c>=0 branches with their limits; (d) distance of r_fib below its
@@ -44,13 +48,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (SELECTION, BGSFAINT_RMAG_LIMIT, BGSFAINT_RFIB_LIMIT, cosmo,
-                    BGS_CAT, FAINT_DATA_DIR, FAINT_DATA_DATE)
+                    BGS_DONOR_CAT, FAINT_DATA_DIR, FAINT_DATA_DATE)
 from faint_zmap import FaintBrightZMap
-from faint_selection import rfib_limit
+from faint_selection import rfib_limit, check_faint_limits
 
 ZF_SHELLS = (0.10, 0.15, 0.20, 0.25, 0.30, 0.40)
 HALF_DZ = 0.01   # default; --half_dz
 COL_BINS = np.linspace(-0.1, 1.2, 53)
+_ZG = np.linspace(0.0, 0.7, 7001)
+_DC3 = cosmo.comoving_distance(_ZG).value ** 3
 
 
 def read(path, cols, reg):
@@ -95,69 +101,108 @@ def plot_Mz(B, F, zmap, reg, out, plt):
     plt.close(fig)
 
 
-def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ):
+def vc(z):
+    """Comoving volume per steradian x 3, (Mpc/h)^3: Dc(z)^3 (interpolated)."""
+    return np.interp(z, _ZG, _DC3)
+
+
+def donor_fraction(zmax, zfmax, zf0, zf1):
+    """Fraction of the volume of the shell [zf0, zf1] in which a galaxy with
+    BRIGHT-limit zmax and FAINT-limit zfmax would be in BGS-FAINT, i.e. where
+    zmax <= z < zfmax (r rises monotonically with z)."""
+    lo = np.maximum(zmax, zf0)
+    hi = np.minimum(zfmax, zf1)
+    return np.clip(vc(hi) - vc(lo), 0.0, None) / (vc(zf1) - vc(zf0))
+
+
+def margin_check(B, zf0, zf1, zb_top_mapped, zref_frac=0.8):
+    """zmax distribution of the galaxies that would be FAINT somewhere in the
+    Zfaint shell, measured in a low-z BRIGHT reference sample that is complete
+    for them (Z < zref <= their zmax). Returns weighted quantiles of zmax and
+    the fraction that a donor shell topped at zb_top_mapped would miss."""
+    zref = zref_frac * zb_top_mapped
+    ref = B['Z'] < zref
+    f = donor_fraction(B['zmax'][ref], B['zfmax'][ref], zf0, zf1)
+    use = f > 0
+    w = (B['WEIGHT'][ref] * f)[use]
+    zm = B['zmax'][ref][use]
+    if w.sum() == 0:
+        return None
+    o = np.argsort(zm)
+    cw = np.cumsum(w[o]) / w.sum()
+    q = {p: zm[o][np.searchsorted(cw, p / 100.0)] for p in (0.1, 1.0, 5.0, 50.0)}
+    lost = w[zm < zb_top_mapped].sum() / w.sum()
+    below_ref = np.sum(zm < zref)        # should be ~0: such galaxies are
+    return q, lost, zref, use.sum(), below_ref  # under-represented in the ref sample
+
+
+def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
+    """Colour comparisons using per-galaxy zmax (BRIGHT limit) and zfmax
+    (FAINT limit), computed with each galaxy's own K-correction, exactly as
+    in the mock construction."""
     n = len(ZF_SHELLS)
     fig, ax = plt.subplots(3, n, figsize=(3.0 * n, 8.5), sharex=True)
     cen = 0.5 * (COL_BINS[1:] + COL_BINS[:-1])
-    print(f"\nRegion {reg}: densities in (h/Mpc)^3 x 1e3 (weighted); "
-          f"ratio = n_FAINT / n_donor")
-    print(f"{'Zf':>5} {'Zb':>6} {'M_FAINT range':>16} {'n_F(Zf)':>8} {'n_donor':>8} "
-          f"{'ratio':>6} | {'M_ctrl range':>16} {'n_B(Zf)':>8} {'n_B(Zb)':>8} {'ratio':>6}")
+    rows = []
+    print(f"\nRegion {reg}: donor-shell placement (zmax of galaxies that would be "
+          f"FAINT in the Zfaint shell, from a low-z reference sample)")
+    print(f"{'Zf shell':>13} {'mapped zb':>15} {'zmax q0.1%':>10} {'q1%':>6} {'q5%':>6} "
+          f"{'q50%':>6} {'lost@mapped':>11} {'Nref':>8} {'N<zref':>6} {'donor shell':>15}")
     for j, zf in enumerate(ZF_SHELLS):
         zf0, zf1 = zf - half_dz, zf + half_dz
-        zb0, zb1 = float(zmap.zbright(zf0)), float(zmap.zbright(zf1))
-        zb = float(zmap.zbright(zf))
-        Vf, Vb = shell_volume(zf0, zf1), shell_volume(zb0, zb1)
-        # Volume-limited ranges: a galaxy of magnitude M is in a flux-limited
-        # sample at redshift z if m_bright - g(z) < M < m_lim - g(z), and g
-        # increases with z, so the common range over a shell uses its edges.
-        M_lo = zmap.m_bright - zmap.g(zf0)       # FAINT bright edge, near side of shell
-        M_hi = zmap.m_faint - zmap.g(zf1)        # FAINT faint edge, far side of shell
-        C_hi = zmap.m_bright - zmap.g(zf1)       # BRIGHT limit, far side of shell
-        C_lo = C_hi - 0.5
-        # completeness checks: BRIGHT limit at the far edge of the donor shell
-        M_donor = zmap.m_bright - zmap.g(zb1)
-        if M_hi <= M_lo:
-            print(f"  z_f={zf}: no M_SHAM range is FAINT at every z in the shell; skipped")
+        zb0m, zb1m = float(zmap.zbright(zf0)), float(zmap.zbright(zf1))
+        mc = margin_check(B, zf0, zf1, zb1m)
+        if mc is None:
+            print(f"  z_f={zf}: no reference galaxies; skipped")
             for k in range(3):
                 ax[k, j].set_visible(False)
             continue
-        assert M_hi <= M_donor + 1e-6 and C_hi <= M_donor + 1e-6, \
-            "donor shell not complete over the comparison range"
+        q, lost, zref, nref, nbelow = mc
+        if zb_margin == 'auto':
+            zb1 = min(zb1m, q[0.1])
+        else:
+            zb1 = zb1m - float(zb_margin)
+        zb0 = zb1 - (zb1m - zb0m)
+        print(f"[{zf0:.3f},{zf1:.3f}] [{zb0m:.4f},{zb1m:.4f}] {q[0.1]:10.4f} {q[1.0]:6.4f} "
+              f"{q[5.0]:6.4f} {q[50.0]:6.4f} {lost:11.4f} {nref:8d} {nbelow:6d} "
+              f"[{zb0:.4f},{zb1:.4f}]")
+        Vf, Vb = vc(zf1) - vc(zf0), vc(zb1) - vc(zb0)
 
         inF = (F['Z'] >= zf0) & (F['Z'] < zf1)
         inBf = (B['Z'] >= zf0) & (B['Z'] < zf1)
         inBb = (B['Z'] >= zb0) & (B['Z'] < zb1)
-        mF = inF & (F['MSHAM'] > M_lo) & (F['MSHAM'] <= M_hi)
-        mD = inBb & (B['MSHAM'] > M_lo) & (B['MSHAM'] <= M_hi)
-        mC1 = inBf & (B['MSHAM'] > C_lo) & (B['MSHAM'] <= C_hi)
-        mC2 = inBb & (B['MSHAM'] > C_lo) & (B['MSHAM'] <= C_hi)
+        # row 1: BRIGHT galaxies that would be in BRIGHT at the far edge zf1
+        mC1 = inBf & (B['zmax'] >= zf1)
+        mC2 = inBb & (B['zmax'] >= zf1)
+        # rows 2-3: donors complete throughout the donor shell, weighted by the
+        # fraction of the Zfaint shell volume in which each would be FAINT
+        mD = inBb & (B['zmax'] >= zb1)
+        fD = donor_fraction(B['zmax'][mD], B['zfmax'][mD], zf0, zf1)
+        wD = B['WEIGHT'][mD] * fD
 
-        hF = whist(F['REST_GMR_0P1'][mF], F['WEIGHT'][mF]) / Vf
-        hD = whist(B['REST_GMR_0P1'][mD], B['WEIGHT'][mD]) / Vb
+        hF = whist(F['REST_GMR_0P1'][inF], F['WEIGHT'][inF]) / Vf
+        hD = whist(B['REST_GMR_0P1'][mD], wD) / Vb
         hC1 = whist(B['REST_GMR_0P1'][mC1], B['WEIGHT'][mC1]) / Vf
         hC2 = whist(B['REST_GMR_0P1'][mC2], B['WEIGHT'][mC2]) / Vb
-        nF, nD, nC1, nC2 = (np.sum(F['WEIGHT'][mF]) / Vf, np.sum(B['WEIGHT'][mD]) / Vb,
-                            np.sum(B['WEIGHT'][mC1]) / Vf, np.sum(B['WEIGHT'][mC2]) / Vb)
-        print(f"{zf:5.2f} {zb:6.3f} [{M_lo:6.2f},{M_hi:6.2f}] {1e3*nF:8.3f} {1e3*nD:8.3f} "
-              f"{nF/nD if nD else np.nan:6.3f} | [{C_lo:6.2f},{C_hi:6.2f}] {1e3*nC1:8.3f} "
-              f"{1e3*nC2:8.3f} {nC1/nC2 if nC2 else np.nan:6.3f}")
+        nF, nD = np.sum(F['WEIGHT'][inF]) / Vf, wD.sum() / Vb
+        nC1, nC2 = np.sum(B['WEIGHT'][mC1]) / Vf, np.sum(B['WEIGHT'][mC2]) / Vb
+        rows.append((zf, zb0, zb1, nF, nD, nC1, nC2))
 
         a = ax[0, j]
-        a.step(cen, hC1 / max(hC1.sum(), 1e-30), where='mid', color='C0', label=f'BRIGHT z={zf:.2f}')
-        a.step(cen, hC2 / max(hC2.sum(), 1e-30), where='mid', color='C3', label=f'BRIGHT z={zb:.3f}')
+        a.step(cen, hC1 / max(hC1.sum(), 1e-30), where='mid', color='C0', label='BRIGHT, Zf shell')
+        a.step(cen, hC2 / max(hC2.sum(), 1e-30), where='mid', color='C3', label='BRIGHT, Zb shell')
         a.set_title(f'z_f=[{zf0:.2f},{zf1:.2f}] z_b=[{zb0:.3f},{zb1:.3f}]\n'
-                    f'ctrl M in [{C_lo:.2f},{C_hi:.2f}]', fontsize=8)
+                    f'ctrl: zmax >= {zf1:.2f}', fontsize=8)
         a = ax[1, j]
-        a.step(cen, hF / max(hF.sum(), 1e-30), where='mid', color='C2', label=f'FAINT z={zf:.2f}')
-        a.step(cen, hD / max(hD.sum(), 1e-30), where='mid', color='C3', label=f'donor z={zb:.3f}')
-        a.set_title(f'M in [{M_lo:.2f},{M_hi:.2f}]', fontsize=8)
+        a.step(cen, hF / max(hF.sum(), 1e-30), where='mid', color='C2', label='FAINT, Zf shell')
+        a.step(cen, hD / max(hD.sum(), 1e-30), where='mid', color='C3', label='donors -> Zf shell')
+        a.set_title('donors: zmax >= z_b,hi, weight = FAINT volume frac.', fontsize=7)
         a = ax[2, j]
         with np.errstate(divide='ignore', invalid='ignore'):
             a.step(cen, np.where(hD > 0, hF / hD, np.nan), where='mid', color='k',
                    label='n_FAINT / n_donor')
             a.step(cen, np.where(hC2 > 0, hC1 / hC2, np.nan), where='mid', color='C0',
-                   ls=':', label='ctrl n(z_f) / n(z_b)')
+                   ls=':', label='ctrl n(Zf) / n(Zb)')
         a.axhline(1, color='grey', lw=0.5)
         a.set_ylim(0, 1.6)
         a.set_xlabel('0.1(g-r)')
@@ -165,13 +210,21 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ):
             ax[k, j].legend(fontsize=6)
     ax[2, 0].legend(fontsize=6)
     ax[0, 0].set_ylabel('evolution control\n(normalised)')
-    ax[1, 0].set_ylabel('FAINT vs donor\n(normalised)')
+    ax[1, 0].set_ylabel('FAINT vs donors\n(normalised)')
     ax[2, 0].set_ylabel('density ratio')
-    fig.suptitle(f'Region {reg}: FAINT at z_f vs BRIGHT donors at z_b '
-                 f'(fixed M_SHAM, volume-limited in each shell)')
+    fig.suptitle(f'Region {reg}: FAINT vs BRIGHT donors (per-galaxy zmax, zfmax)')
     fig.tight_layout()
     fig.savefig(out, dpi=130)
     plt.close(fig)
+
+    print(f"\nRegion {reg}: weighted densities (h/Mpc)^3 x 1e3")
+    print(f"{'Zf':>5} {'donor shell':>15} {'n_FAINT':>8} {'n_donor':>8} {'ratio':>6} | "
+          f"{'n_B(Zf)':>8} {'n_B(Zb)':>8} {'ctrl':>6} | {'ratio/ctrl':>10}")
+    for zf, zb0, zb1, nF, nD, nC1, nC2 in rows:
+        r1 = nF / nD if nD else np.nan
+        r2 = nC1 / nC2 if nC2 else np.nan
+        print(f"{zf:5.2f} [{zb0:.4f},{zb1:.4f}] {1e3*nF:8.3f} {1e3*nD:8.3f} {r1:6.3f} | "
+              f"{1e3*nC1:8.3f} {1e3*nC2:8.3f} {r2:6.3f} | {r1/r2:10.3f}")
 
 
 def plot_fibre(F, reg, out, plt):
@@ -222,7 +275,13 @@ def plot_fibre(F, reg, out, plt):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--faint', default=str(FAINT_DATA_DIR / f"BGS_FAINT_{FAINT_DATA_DATE}.fits"))
-    ap.add_argument('--bright', default=str(BGS_CAT))
+    ap.add_argument('--bright', default=str(BGS_DONOR_CAT),
+                    help='BRIGHT catalogue with zmax and zfmax columns')
+    ap.add_argument('--zb_margin', default='auto',
+                    help="'auto': top of donor shell = min(mapped, 0.1%% quantile of zmax of "
+                         "would-be-FAINT galaxies); or a number subtracted from the mapped top")
+    ap.add_argument('--skip_limit_check', action='store_true',
+                    help='do not compare FAINT limits with catalogue_analysis.selection()')
     ap.add_argument('--reg', default='both', choices=('N', 'S', 'both'))
     ap.add_argument('--outdir', default='.')
     ap.add_argument('--half_dz', type=float, default=HALF_DZ,
@@ -234,9 +293,12 @@ def main():
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
 
+    if not args.skip_limit_check:
+        check_faint_limits()
     regs = ('N', 'S') if args.reg == 'both' else (args.reg,)
-    bcols = ['Z', 'reg', 'rmag', 'REST_GMR_0P1', 'WEIGHT']
-    fcols = bcols + ['rfib', 'FIBCOL', 'SHAPE_R', 'SERSIC']
+    base = ['Z', 'reg', 'rmag', 'REST_GMR_0P1', 'WEIGHT']
+    bcols = base + ['zmax', 'zfmax']
+    fcols = base + ['rfib', 'FIBCOL', 'SHAPE_R', 'SERSIC']
     for reg in regs:
         zmap = FaintBrightZMap(reg)
         B = read(args.bright, bcols, reg)
@@ -253,7 +315,7 @@ def main():
         print(f"  FAINT outside M_SHAM limits: {bad.sum()}")
         plot_Mz(B, F, zmap, reg, outdir / f'faint_bright_Mz_{reg}.png', plt)
         plot_colour(B, F, zmap, reg, outdir / f'faint_bright_colour_{reg}.png', plt,
-                    half_dz=args.half_dz)
+                    half_dz=args.half_dz, zb_margin=args.zb_margin)
         plot_fibre(F, reg, outdir / f'faint_fibre_{reg}.png', plt)
         print(f"  wrote figures to {outdir}")
 

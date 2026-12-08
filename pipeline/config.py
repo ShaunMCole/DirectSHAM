@@ -133,6 +133,10 @@ FAINT_DATA_DATE = "7thDec"
 FAINT_DATA_DIR  = DATA_DIR / f"FAINT_{FAINT_DATA_DATE}"
 BGS_ANY_CLUSTERING = DESI_LSS_BASE / "BGS_ANY_clustering.dat.fits"
 BGS_ANY_FULL       = DESI_LSS_BASE.parent / "BGS_ANY_full_HPmapcut.dat.fits"
+# BRIGHT catalogue for FAINT donors: the 16thNov CWR catalogue rebuilt on 8 Dec
+# 2026 (zmax identical) plus zfmax, the redshift at which each galaxy reaches the
+# FAINT limit (ca.compute_zmax(..., sample='FAINT'), own colour K-correction).
+BGS_DONOR_CAT      = FAINT_DATA_DIR / "BGS_BRIGHT_8thDec.fits"
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
