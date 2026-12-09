@@ -18,7 +18,9 @@ Figures (one set per region; --reg N|S|both)
      the mock construction; M_SHAM is not used here.
      row 1  evolution control: BRIGHT galaxies in the Zfaint shell and in the
             donor shell that would be in BRIGHT at the far edge of the Zfaint
-            shell (zmax >= zf_hi)
+            shell (zmax >= zf_hi); dashed: FSF rest-frame colours of the same
+            galaxies (matched on TARGETID; --fsf), bypassing the polynomial
+            K-corrections and colour look-up table
      row 2  FAINT galaxies in the Zfaint shell vs donors: BRIGHT galaxies in
             the donor shell with zmax >= zb_hi (complete throughout it), each
             weighted by the fraction of the Zfaint-shell volume in which it
@@ -63,6 +65,50 @@ def read(path, cols, reg):
     d = fitsio.read(str(path), columns=cols)
     r = np.char.strip(np.asarray(d['reg']).astype(str))
     return d[r == reg]
+
+
+def load_fsf(path):
+    """TARGETID-sorted unique FSF rest-frame 0.1(g-r) = ABSMAG01_SDSS_G - ABSMAG01_SDSS_R,
+    from whichever HDU holds those columns."""
+    path = str(Path(path).expanduser())
+    need = ('TARGETID', 'ABSMAG01_SDSS_G', 'ABSMAG01_SDSS_R')
+    with fitsio.FITS(path) as f:
+        for h in f[1:]:
+            cols = h.get_colnames() or []
+            if all(c in cols for c in need):
+                d = h.read(columns=list(need))
+                print(f"FSF: {path} HDU '{h.get_extname()}' rows {len(d)}")
+                break
+        else:
+            raise RuntimeError(f"no HDU in {path} has columns {need}")
+    gmr = (d['ABSMAG01_SDSS_G'] - d['ABSMAG01_SDSS_R']).astype(np.float64)
+    tid = d['TARGETID']
+    o = np.argsort(tid, kind='stable')
+    tid, gmr = tid[o], gmr[o]
+    first = np.concatenate([[True], tid[1:] != tid[:-1]])
+    if (~first).sum():
+        print(f"FSF: {(~first).sum()} duplicate TARGETIDs dropped (first kept)")
+    return tid[first], gmr[first]
+
+
+def attach_fsf(D, fsf_tid, fsf_gmr):
+    """D['GMR_FSF']: FSF colour for matched TARGETIDs, NaN otherwise."""
+    t = D['TARGETID']
+    j = np.clip(np.searchsorted(fsf_tid, t), 0, len(fsf_tid) - 1)
+    hit = fsf_tid[j] == t
+    out = np.full(len(t), np.nan)
+    out[hit] = fsf_gmr[j[hit]]
+    D['GMR_FSF'] = out
+
+
+def red_peak(x, w, lo=0.7):
+    """Colour of the histogram maximum redward of lo (fine bins)."""
+    m = np.isfinite(x) & (x > lo) & (x < 1.3)
+    if m.sum() < 50:
+        return np.nan
+    h, e = np.histogram(x[m], bins=np.arange(lo, 1.3, 0.005), weights=w[m])
+    k = np.argmax(h)
+    return 0.5 * (e[k] + e[k + 1])
 
 
 def shell_volume(z0, z1):
@@ -144,6 +190,7 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
     fig, ax = plt.subplots(3, n, figsize=(3.0 * n, 8.5), sharex=True)
     cen = 0.5 * (COL_BINS[1:] + COL_BINS[:-1])
     rows = []
+    fsf_rows = []
     print(f"\nRegion {reg}: donor-shell placement (zmax of galaxies that would be "
           f"FAINT in the Zfaint shell, from a low-z reference sample)")
     print(f"{'Zf shell':>13} {'mapped zb':>15} {'zmax q0.1%':>10} {'q1%':>6} {'q5%':>6} "
@@ -191,6 +238,22 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
         a = ax[0, j]
         a.step(cen, hC1 / max(hC1.sum(), 1e-30), where='mid', color='C0', label='BRIGHT, Zf shell')
         a.step(cen, hC2 / max(hC2.sum(), 1e-30), where='mid', color='C3', label='BRIGHT, Zb shell')
+        if 'GMR_FSF' in B:
+            for m, col, lab in ((mC1, 'C0', 'Zf'), (mC2, 'C3', 'Zb')):
+                g = B['GMR_FSF'][m]
+                ok = np.isfinite(g)
+                hf = whist(g[ok], B['WEIGHT'][m][ok])
+                a.step(cen, hf / max(hf.sum(), 1e-30), where='mid', color=col, ls='--',
+                       lw=0.9, label=f'FSF, {lab} shell')
+                lk = B['REST_GMR_0P1'][m][ok]
+                d = lk - g[ok]
+                red = g[ok] > 0.8
+                fsf_rows.append((zf, lab, m.sum(), ok.mean() if m.sum() else np.nan,
+                                 red_peak(lk, B['WEIGHT'][m][ok]),
+                                 red_peak(g[ok], B['WEIGHT'][m][ok]),
+                                 np.median(d) if ok.any() else np.nan,
+                                 np.median(d[red]) if red.any() else np.nan,
+                                 1.4826 * np.median(np.abs(d - np.median(d))) if ok.any() else np.nan))
         a.set_title(f'z_f=[{zf0:.2f},{zf1:.2f}] z_b=[{zb0:.3f},{zb1:.3f}]\n'
                     f'ctrl: zmax >= {zf1:.2f}', fontsize=8)
         a = ax[1, j]
@@ -225,6 +288,14 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
         r2 = nC1 / nC2 if nC2 else np.nan
         print(f"{zf:5.2f} [{zb0:.4f},{zb1:.4f}] {1e3*nF:8.3f} {1e3*nD:8.3f} {r1:6.3f} | "
               f"{1e3*nC1:8.3f} {1e3*nC2:8.3f} {r2:6.3f} | {r1/r2:10.3f}")
+    if fsf_rows:
+        print(f"\nRegion {reg}: top-row (control) samples, lookup REST_GMR_0P1 vs FSF "
+              f"ABSMAG01_SDSS_G - ABSMAG01_SDSS_R, matched galaxies only")
+        print(f"{'Zf':>5} {'shell':>5} {'N':>8} {'FSF match':>9} {'red peak lookup':>15} "
+              f"{'red peak FSF':>12} {'med(lookup-FSF)':>15} {'same, FSF>0.8':>13} {'NMAD':>6}")
+        for zf, lab, nn, fm, pl, pf, md, mdr, nm in fsf_rows:
+            print(f"{zf:5.2f} {lab:>5} {nn:8d} {fm:9.3f} {pl:15.3f} {pf:12.3f} "
+                  f"{md:15.4f} {mdr:13.4f} {nm:6.3f}")
 
 
 def plot_fibre(F, reg, out, plt):
@@ -280,6 +351,9 @@ def main():
     ap.add_argument('--zb_margin', default='auto',
                     help="'auto': top of donor shell = min(mapped, 0.1%% quantile of zmax of "
                          "would-be-FAINT galaxies); or a number subtracted from the mapped top")
+    ap.add_argument('--fsf', default='~/ShaunColeDESI/data/fastspec-iron-main-bright.fits',
+                    help='FastSpecFit catalogue for the FSF rest-frame colours (top row); '
+                         "'none' to skip")
     ap.add_argument('--skip_limit_check', action='store_true',
                     help='do not compare FAINT limits with catalogue_analysis.selection()')
     ap.add_argument('--reg', default='both', choices=('N', 'S', 'both'))
@@ -295,9 +369,10 @@ def main():
 
     if not args.skip_limit_check:
         check_faint_limits()
+    fsf = None if args.fsf.lower() == 'none' else load_fsf(args.fsf)
     regs = ('N', 'S') if args.reg == 'both' else (args.reg,)
     base = ['Z', 'reg', 'rmag', 'REST_GMR_0P1', 'WEIGHT']
-    bcols = base + ['zmax', 'zfmax']
+    bcols = base + ['zmax', 'zfmax', 'TARGETID']
     fcols = base + ['rfib', 'FIBCOL', 'SHAPE_R', 'SERSIC']
     for reg in regs:
         zmap = FaintBrightZMap(reg)
@@ -307,6 +382,9 @@ def main():
         F = {k: np.asarray(F[k]) for k in fcols if k != 'reg'}
         for D in (B, F):
             D['MSHAM'] = D['rmag'] - zmap.g(D['Z'])
+        if fsf is not None:
+            attach_fsf(B, *fsf)
+            print(f"  BRIGHT matched to FSF: {np.isfinite(B['GMR_FSF']).mean():.3f}")
         print(f"\nRegion {reg}: BRIGHT {len(B['Z'])}  FAINT {len(F['Z'])}")
         # sanity: FAINT M_SHAM must lie between the two limit curves
         lo = zmap.m_bright - zmap.g(F['Z'])
