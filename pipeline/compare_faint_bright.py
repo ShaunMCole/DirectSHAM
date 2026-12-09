@@ -68,21 +68,38 @@ def read(path, cols, reg):
 
 
 def load_fsf(path):
-    """TARGETID-sorted unique FSF rest-frame 0.1(g-r) = ABSMAG01_SDSS_G - ABSMAG01_SDSS_R,
-    from whichever HDU holds those columns."""
+    """TARGETID-sorted unique FSF rest-frame 0.1(g-r) = ABSMAG01_SDSS_G - ABSMAG01_SDSS_R.
+
+    The magnitudes are taken from the first HDU that has them. If that HDU has
+    no TARGETID, TARGETID is taken from another HDU with the same number of rows
+    (FastSpecFit files keep row-aligned FASTSPEC and METADATA tables).
+    Colours outside -0.25 < 0.1(g-r) < 1.5 are dropped (as in read_fsf)."""
     path = str(Path(path).expanduser())
-    need = ('TARGETID', 'ABSMAG01_SDSS_G', 'ABSMAG01_SDSS_R')
+    mags = ('ABSMAG01_SDSS_G', 'ABSMAG01_SDSS_R')
     with fitsio.FITS(path) as f:
-        for h in f[1:]:
-            cols = h.get_colnames() or []
-            if all(c in cols for c in need):
-                d = h.read(columns=list(need))
-                print(f"FSF: {path} HDU '{h.get_extname()}' rows {len(d)}")
-                break
+        tables = [(h, h.get_colnames() or []) for h in f[1:]]
+        habs = next(((h, c) for h, c in tables if all(m in c for m in mags)), None)
+        if habs is None:
+            raise RuntimeError(f"no HDU in {path} has {mags}; HDUs: "
+                               + "; ".join(f"{h.get_extname()}: {c[:15]}" for h, c in tables))
+        h, cols = habs
+        d = h.read(columns=list(mags))
+        gmr = (d['ABSMAG01_SDSS_G'] - d['ABSMAG01_SDSS_R']).astype(np.float64)
+        if 'TARGETID' in cols:
+            tid = h.read(columns=['TARGETID'])['TARGETID']
+            src = h.get_extname()
         else:
-            raise RuntimeError(f"no HDU in {path} has columns {need}")
-    gmr = (d['ABSMAG01_SDSS_G'] - d['ABSMAG01_SDSS_R']).astype(np.float64)
-    tid = d['TARGETID']
+            ht = next((hh for hh, c in tables if 'TARGETID' in c
+                       and hh.get_nrows() == h.get_nrows()), None)
+            if ht is None:
+                raise RuntimeError(f"{path}: HDU '{h.get_extname()}' has the magnitudes but no "
+                                   f"TARGETID, and no other HDU with {h.get_nrows()} rows has one")
+            tid = ht.read(columns=['TARGETID'])['TARGETID']
+            src = f"{ht.get_extname()} (row-aligned with {h.get_extname()})"
+        print(f"FSF: {path}: magnitudes from HDU '{h.get_extname()}', TARGETID from {src}, "
+              f"rows {len(gmr)}")
+    ok = np.isfinite(gmr) & (gmr > -0.25) & (gmr < 1.5)
+    tid, gmr = tid[ok], gmr[ok]
     o = np.argsort(tid, kind='stable')
     tid, gmr = tid[o], gmr[o]
     first = np.concatenate([[True], tid[1:] != tid[:-1]])
