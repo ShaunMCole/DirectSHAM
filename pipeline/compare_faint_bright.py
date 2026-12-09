@@ -20,7 +20,9 @@ Figures (one set per region; --reg N|S|both)
             donor shell that would be in BRIGHT at the far edge of the Zfaint
             shell (zmax >= zf_hi); dashed: FSF rest-frame colours of the same
             galaxies (matched on TARGETID; --fsf), bypassing the polynomial
-            K-corrections and colour look-up table
+            K-corrections and colour look-up table; dotted: the FSF colour
+            synthesised purely from the best-fitting model SED (no nearest-band
+            anchoring to the observed photometry)
      row 2  FAINT galaxies in the Zfaint shell vs donors: BRIGHT galaxies in
             the donor shell with zmax >= zb_hi (complete throughout it), each
             weighted by the fraction of the Zfaint-shell volume in which it
@@ -67,13 +69,30 @@ def read(path, cols, reg):
     return d[r == reg]
 
 
-def load_fsf(path):
-    """TARGETID-sorted unique FSF rest-frame 0.1(g-r) = ABSMAG01_SDSS_G - ABSMAG01_SDSS_R.
+FSF_BANDS = ('G', 'R', 'Z')
 
-    The magnitudes are taken from the first HDU that has them. If that HDU has
-    no TARGETID, TARGETID is taken from another HDU with the same number of rows
-    (FastSpecFit files keep row-aligned FASTSPEC and METADATA tables).
-    Colours outside -0.25 < 0.1(g-r) < 1.5 are dropped (as in read_fsf)."""
+
+def _mag(f):
+    f = np.asarray(f, dtype=np.float64)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return np.where(f > 0, 22.5 - 2.5 * np.log10(f), np.nan)
+
+
+def load_fsf(path, zbins=np.arange(0.05, 0.551, 0.025)):
+    """FSF rest-frame colours, TARGETID-sorted and unique.
+
+    Returns dict with TARGETID, GMR (= ABSMAG01_SDSS_G - ABSMAG01_SDSS_R, the
+    catalogue colour) and GMR_MODEL (the same colour synthesised purely from
+    the best-fitting model SED), when the columns needed are present.
+
+    FastSpecFit writes ABSMAG01_Q = m_R(obs) - DM - KCORR01_Q, with R the
+    observed band nearest in rest wavelength to Q (Moustakas et al. 2026,
+    eq. 36). Replacing m_R(obs) by the model flux in the same band,
+    FLUX_SYNTH_PHOTMODEL_R, gives the model-only rest magnitude; DM cancels in
+    the colour. R is identified per galaxy: for the correct band,
+    X_Q(R) = m_R(obs) - KCORR01_Q - ABSMAG01_Q equals DM(z), the same for Q=g
+    and Q=r. Both extinction conventions (FLUX and FLUX/MW_TRANSMISSION) are
+    tried and the one that makes X_g = X_r exact is used."""
     path = str(Path(path).expanduser())
     mags = ('ABSMAG01_SDSS_G', 'ABSMAG01_SDSS_R')
     with fitsio.FITS(path) as f:
@@ -83,39 +102,142 @@ def load_fsf(path):
             raise RuntimeError(f"no HDU in {path} has {mags}; HDUs: "
                                + "; ".join(f"{h.get_extname()}: {c[:15]}" for h, c in tables))
         h, cols = habs
-        d = h.read(columns=list(mags))
-        gmr = (d['ABSMAG01_SDSS_G'] - d['ABSMAG01_SDSS_R']).astype(np.float64)
-        if 'TARGETID' in cols:
-            tid = h.read(columns=['TARGETID'])['TARGETID']
+        want = list(mags) + [c for c in ('TARGETID', 'KCORR01_SDSS_G', 'KCORR01_SDSS_R')
+                             + tuple(f'FLUX_SYNTH_PHOTMODEL_{b}' for b in FSF_BANDS)
+                             if c in cols]
+        d = h.read(columns=want)
+        meta = None
+        hm = next((hh for hh, c in tables if hh is not h and hh.get_nrows() == h.get_nrows()
+                   and all(f'FLUX_{b}' in c for b in FSF_BANDS)), None)
+        if hm is not None:
+            mc = hm.get_colnames()
+            mcols = [c for c in ['TARGETID', 'Z', 'PHOTSYS']
+                     + [f'FLUX_{b}' for b in FSF_BANDS]
+                     + [f'MW_TRANSMISSION_{b}' for b in FSF_BANDS] if c in mc]
+            meta = hm.read(columns=mcols)
+        if 'TARGETID' in want:
+            tid = d['TARGETID']
             src = h.get_extname()
+        elif meta is not None and 'TARGETID' in meta.dtype.names:
+            tid = meta['TARGETID']
+            src = f"{hm.get_extname()} (row-aligned)"
         else:
-            ht = next((hh for hh, c in tables if 'TARGETID' in c
-                       and hh.get_nrows() == h.get_nrows()), None)
-            if ht is None:
-                raise RuntimeError(f"{path}: HDU '{h.get_extname()}' has the magnitudes but no "
-                                   f"TARGETID, and no other HDU with {h.get_nrows()} rows has one")
-            tid = ht.read(columns=['TARGETID'])['TARGETID']
-            src = f"{ht.get_extname()} (row-aligned with {h.get_extname()})"
+            raise RuntimeError(f"{path}: no TARGETID found")
+        if meta is not None and 'TARGETID' in meta.dtype.names and 'TARGETID' in want:
+            if not np.array_equal(meta['TARGETID'], d['TARGETID']):
+                print("FSF: WARNING metadata rows not aligned with magnitudes; "
+                      "model colour disabled")
+                meta = None
         print(f"FSF: {path}: magnitudes from HDU '{h.get_extname()}', TARGETID from {src}, "
-              f"rows {len(gmr)}")
+              f"rows {len(d)}")
+
+    gmr = (d['ABSMAG01_SDSS_G'] - d['ABSMAG01_SDSS_R']).astype(np.float64)
+    gmr_model = np.full(len(gmr), np.nan)
+    have_model = (meta is not None and all(c in d.dtype.names for c in
+                  ('KCORR01_SDSS_G', 'KCORR01_SDSS_R', 'FLUX_SYNTH_PHOTMODEL_R')))
+    if have_model:
+        K = {'G': d['KCORR01_SDSS_G'].astype(np.float64), 'R': d['KCORR01_SDSS_R'].astype(np.float64)}
+        A = {'G': d['ABSMAG01_SDSS_G'].astype(np.float64), 'R': d['ABSMAG01_SDSS_R'].astype(np.float64)}
+        mmod = {b: _mag(d[f'FLUX_SYNTH_PHOTMODEL_{b}']) for b in FSF_BANDS}
+        from astropy.cosmology import FlatLambdaCDM
+        zz = np.clip(meta['Z'].astype(np.float64), 1e-4, None) if 'Z' in meta.dtype.names \
+            else np.full(len(gmr), 0.1)
+        zg = np.linspace(1e-4, max(zz.max(), 0.01), 4000)
+        dm_ref = np.interp(zz, zg, FlatLambdaCDM(H0=100, Om0=0.3).distmod(zg).value)
+        best = None
+        for conv in ('raw', 'dered'):
+            if conv == 'dered' and not all(f'MW_TRANSMISSION_{b}' in meta.dtype.names for b in FSF_BANDS):
+                continue
+            mobs = {b: _mag(meta[f'FLUX_{b}'] / (meta[f'MW_TRANSMISSION_{b}'] if conv == 'dered' else 1.0))
+                    for b in FSF_BANDS}
+            # X[Q][R] for every target Q and candidate band R
+            X = {Q: np.stack([mobs[R] - K[Q] - A[Q] for R in FSF_BANDS]) for Q in ('G', 'R')}
+            # all (Rg, Rr) pairs: |X_g(Rg) - X_r(Rr)|, which is ~0 for the correct
+            # pair. Pairs with equal observed-minus-model offsets are degenerate in
+            # this test, so ties are broken by closeness of X to DM(z) (H0=100,
+            # Om0=0.3; the candidate bands differ by whole colours, ~0.3-1 mag).
+            diff = np.abs(X['G'][:, None, :] - X['R'][None, :, :])        # (3, 3, N)
+            xbar = 0.5 * (X['G'][:, None, :] + X['R'][None, :, :])
+            ddm = np.abs(xbar - dm_ref[None, None, :])
+            flat = diff.reshape(9, -1)
+            cost = np.where(np.isfinite(flat), flat + 0.01 * ddm.reshape(9, -1), np.inf)
+            k = np.argmin(cost, axis=0)
+            dmin = np.where(np.isfinite(flat[k, np.arange(flat.shape[1])]),
+                            flat[k, np.arange(flat.shape[1])], np.inf)
+            fin = np.isfinite(dmin)
+            dbest = np.abs(xbar.reshape(9, -1)[k, np.arange(len(k))] - dm_ref)
+            score = np.median((dmin + 0.01 * dbest)[fin])
+            print(f"FSF: {conv} fluxes: |X_g - X_r| median {np.median(dmin[fin]):.2e}, "
+                  f"90% {np.percentile(dmin[fin], 90):.2e};  |X - DM(z)| median "
+                  f"{np.median(dbest[fin]):.3f}")
+            if best is None or score < best[0]:
+                best = (score, conv, k, dmin, mobs)
+        score, conv, k, dmin, mobs = best
+        ig, ir = k // 3, k % 3
+        Rg = np.array(FSF_BANDS)[ig]
+        Rr = np.array(FSF_BANDS)[ir]
+        sel = np.isfinite(dmin)
+        # ambiguity: second-best pair within 0.002 mag
+        print(f"FSF: adopted {conv} fluxes; fraction with |X_g - X_r| < 0.001 / 0.01 mag: "
+              f"{np.mean(dmin[sel] < 1e-3):.4f} / {np.mean(dmin[sel] < 1e-2):.4f}")
+        def pick(m, idx):
+            st = np.stack([m[b] for b in FSF_BANDS])
+            return st[idx, np.arange(st.shape[1])]
+        mobs_g, mobs_r = pick(mobs, ig), pick(mobs, ir)
+        mmod_g, mmod_r = pick(mmod, ig), pick(mmod, ir)
+        recon = (mobs_g - K['G']) - (mobs_r - K['R'])
+        print(f"FSF: reconstructed catalogue colour, median |diff| = "
+              f"{np.nanmedian(np.abs(recon - gmr)):.2e}")
+        gmr_model = (mmod_g - K['G']) - (mmod_r - K['R'])
+        # diagnostic table vs redshift (all FSF galaxies, by PHOTSYS)
+        z = meta['Z'].astype(np.float64) if 'Z' in meta.dtype.names else None
+        ps = (np.char.strip(meta['PHOTSYS'].astype(str)) if 'PHOTSYS' in meta.dtype.names
+              else np.full(len(gmr), '?'))
+        if z is not None:
+            for reg in np.unique(ps):
+                if reg not in ('N', 'S'):
+                    continue
+                print(f"\nFSF diagnostics, PHOTSYS={reg}: band used for 0.1g / 0.1r "
+                      f"(fractions) and colour FSF - model (galaxies with model colour > 0.8)")
+                print(f"{'z':>13} {'N':>8} {'g<-g':>5} {'g<-r':>5} {'g<-z':>5} | {'r<-g':>5} {'r<-r':>5} "
+                      f"{'r<-z':>5} | {'med(FSF-model)':>14} {'red only':>9}")
+                for z0, z1 in zip(zbins[:-1], zbins[1:]):
+                    m = (ps == reg) & (z >= z0) & (z < z1) & sel & np.isfinite(gmr_model)
+                    if m.sum() < 100:
+                        continue
+                    fg = [np.mean(Rg[m] == b) for b in FSF_BANDS]
+                    fr = [np.mean(Rr[m] == b) for b in FSF_BANDS]
+                    dd = gmr[m] - gmr_model[m]
+                    red = gmr_model[m] > 0.8
+                    print(f"[{z0:.3f},{z1:.3f}] {m.sum():8d} "
+                          + ' '.join(f"{x:5.2f}" for x in fg) + ' | '
+                          + ' '.join(f"{x:5.2f}" for x in fr)
+                          + f" | {np.median(dd):14.4f} {np.median(dd[red]) if red.any() else np.nan:9.4f}")
+    else:
+        print("FSF: columns for the model-only colour not found; catalogue colour only")
+
     ok = np.isfinite(gmr) & (gmr > -0.25) & (gmr < 1.5)
-    tid, gmr = tid[ok], gmr[ok]
-    o = np.argsort(tid, kind='stable')
-    tid, gmr = tid[o], gmr[o]
-    first = np.concatenate([[True], tid[1:] != tid[:-1]])
+    out = {'TARGETID': tid[ok], 'GMR': gmr[ok], 'GMR_MODEL': gmr_model[ok]}
+    o = np.argsort(out['TARGETID'], kind='stable')
+    out = {k: v[o] for k, v in out.items()}
+    t = out['TARGETID']
+    first = np.concatenate([[True], t[1:] != t[:-1]])
     if (~first).sum():
         print(f"FSF: {(~first).sum()} duplicate TARGETIDs dropped (first kept)")
-    return tid[first], gmr[first]
+    return {k: v[first] for k, v in out.items()}
 
 
-def attach_fsf(D, fsf_tid, fsf_gmr):
-    """D['GMR_FSF']: FSF colour for matched TARGETIDs, NaN otherwise."""
+def attach_fsf(D, fsf):
+    """D['GMR_FSF'], D['GMR_FSFMOD']: FSF catalogue and model-only colours for
+    matched TARGETIDs, NaN otherwise."""
     t = D['TARGETID']
-    j = np.clip(np.searchsorted(fsf_tid, t), 0, len(fsf_tid) - 1)
-    hit = fsf_tid[j] == t
-    out = np.full(len(t), np.nan)
-    out[hit] = fsf_gmr[j[hit]]
-    D['GMR_FSF'] = out
+    ft = fsf['TARGETID']
+    j = np.clip(np.searchsorted(ft, t), 0, len(ft) - 1)
+    hit = ft[j] == t
+    for key, col in (('GMR_FSF', 'GMR'), ('GMR_FSFMOD', 'GMR_MODEL')):
+        out = np.full(len(t), np.nan)
+        out[hit] = fsf[col][j[hit]]
+        D[key] = out
 
 
 def red_peak(x, w, lo=0.7):
@@ -258,19 +380,26 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
         if 'GMR_FSF' in B:
             for m, col, lab in ((mC1, 'C0', 'Zf'), (mC2, 'C3', 'Zb')):
                 g = B['GMR_FSF'][m]
+                gm = B['GMR_FSFMOD'][m]
+                w = B['WEIGHT'][m]
                 ok = np.isfinite(g)
-                hf = whist(g[ok], B['WEIGHT'][m][ok])
+                okm = np.isfinite(gm)
+                hf = whist(g[ok], w[ok])
                 a.step(cen, hf / max(hf.sum(), 1e-30), where='mid', color=col, ls='--',
                        lw=0.9, label=f'FSF, {lab} shell')
-                lk = B['REST_GMR_0P1'][m][ok]
-                d = lk - g[ok]
+                if okm.any():
+                    hm = whist(gm[okm], w[okm])
+                    a.step(cen, hm / max(hm.sum(), 1e-30), where='mid', color=col, ls=':',
+                           lw=1.1, label=f'FSF model, {lab} shell')
+                lk = B['REST_GMR_0P1'][m]
+                d = lk[ok] - g[ok]
                 red = g[ok] > 0.8
                 fsf_rows.append((zf, lab, m.sum(), ok.mean() if m.sum() else np.nan,
-                                 red_peak(lk, B['WEIGHT'][m][ok]),
-                                 red_peak(g[ok], B['WEIGHT'][m][ok]),
+                                 red_peak(lk[ok], w[ok]), red_peak(g[ok], w[ok]),
+                                 red_peak(gm[okm], w[okm]) if okm.any() else np.nan,
                                  np.median(d) if ok.any() else np.nan,
                                  np.median(d[red]) if red.any() else np.nan,
-                                 1.4826 * np.median(np.abs(d - np.median(d))) if ok.any() else np.nan))
+                                 np.median((g - gm)[ok & okm]) if (ok & okm).any() else np.nan))
         a.set_title(f'z_f=[{zf0:.2f},{zf1:.2f}] z_b=[{zb0:.3f},{zb1:.3f}]\n'
                     f'ctrl: zmax >= {zf1:.2f}', fontsize=8)
         a = ax[1, j]
@@ -306,13 +435,14 @@ def plot_colour(B, F, zmap, reg, out, plt, half_dz=HALF_DZ, zb_margin='auto'):
         print(f"{zf:5.2f} [{zb0:.4f},{zb1:.4f}] {1e3*nF:8.3f} {1e3*nD:8.3f} {r1:6.3f} | "
               f"{1e3*nC1:8.3f} {1e3*nC2:8.3f} {r2:6.3f} | {r1/r2:10.3f}")
     if fsf_rows:
-        print(f"\nRegion {reg}: top-row (control) samples, lookup REST_GMR_0P1 vs FSF "
-              f"ABSMAG01_SDSS_G - ABSMAG01_SDSS_R, matched galaxies only")
-        print(f"{'Zf':>5} {'shell':>5} {'N':>8} {'FSF match':>9} {'red peak lookup':>15} "
-              f"{'red peak FSF':>12} {'med(lookup-FSF)':>15} {'same, FSF>0.8':>13} {'NMAD':>6}")
-        for zf, lab, nn, fm, pl, pf, md, mdr, nm in fsf_rows:
-            print(f"{zf:5.2f} {lab:>5} {nn:8d} {fm:9.3f} {pl:15.3f} {pf:12.3f} "
-                  f"{md:15.4f} {mdr:13.4f} {nm:6.3f}")
+        print(f"\nRegion {reg}: top-row (control) samples; colours: lookup REST_GMR_0P1, "
+              f"FSF catalogue ABSMAG01 G-R, FSF model-only")
+        print(f"{'Zf':>5} {'shell':>5} {'N':>8} {'FSF match':>9} {'peak lookup':>11} "
+              f"{'peak FSF':>8} {'peak model':>10} {'med(lk-FSF)':>11} {'red':>7} "
+              f"{'med(FSF-model)':>14}")
+        for zf, lab, nn, fm, pl, pf, pm, md, mdr, dfm in fsf_rows:
+            print(f"{zf:5.2f} {lab:>5} {nn:8d} {fm:9.3f} {pl:11.3f} {pf:8.3f} {pm:10.3f} "
+                  f"{md:11.4f} {mdr:7.4f} {dfm:14.4f}")
 
 
 def plot_fibre(F, reg, out, plt):
@@ -368,7 +498,8 @@ def main():
     ap.add_argument('--zb_margin', default='auto',
                     help="'auto': top of donor shell = min(mapped, 0.1%% quantile of zmax of "
                          "would-be-FAINT galaxies); or a number subtracted from the mapped top")
-    ap.add_argument('--fsf', default='~/ShaunColeDESI/data/fastspec-iron-main-bright.fits',
+    ap.add_argument('--fsf', default='/global/cfs/cdirs/desi/public/dr1/vac/dr1/fastspecfit/iron/'
+                                     'v2.0/catalogs/fastspec-iron-main-bright.fits',
                     help='FastSpecFit catalogue for the FSF rest-frame colours (top row); '
                          "'none' to skip")
     ap.add_argument('--skip_limit_check', action='store_true',
@@ -400,7 +531,7 @@ def main():
         for D in (B, F):
             D['MSHAM'] = D['rmag'] - zmap.g(D['Z'])
         if fsf is not None:
-            attach_fsf(B, *fsf)
+            attach_fsf(B, fsf)
             print(f"  BRIGHT matched to FSF: {np.isfinite(B['GMR_FSF']).mean():.3f}")
         print(f"\nRegion {reg}: BRIGHT {len(B['Z'])}  FAINT {len(F['Z'])}")
         # sanity: FAINT M_SHAM must lie between the two limit curves
