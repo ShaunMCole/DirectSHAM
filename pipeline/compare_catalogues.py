@@ -70,16 +70,20 @@ def main():
     if na != nb:
         print("ROW COUNTS DIFFER")
         sys.exit(2)
-    if 'TARGETID' in ca and 'TARGETID' in cb:
-        if not np.array_equal(ha.read_column('TARGETID'), hb.read_column('TARGETID')):
+    cols = args.columns if args.columns else [c for c in ca if c in cb]
+    # one sequential read per file (column-by-column reads rescan the whole
+    # row-ordered table each time, which is slow for large catalogues)
+    rc = list(dict.fromkeys(cols + (['TARGETID'] if 'TARGETID' in ca and 'TARGETID' in cb else [])))
+    da, db = ha.read(columns=rc), hb.read(columns=rc)
+    if 'TARGETID' in rc:
+        if not np.array_equal(da['TARGETID'], db['TARGETID']):
             print("TARGETID ORDER DIFFERS")
             sys.exit(2)
         print("TARGETID order identical")
 
-    cols = args.columns if args.columns else [c for c in ca if c in cb]
     bad = []
     for c in cols:
-        ok, msg = compare_column(ha.read_column(c), hb.read_column(c), args.atol)
+        ok, msg = compare_column(da[c], db[c], args.atol)
         print(f"  {'ok ' if ok else 'BAD'} {c:<24s} {msg}")
         if not ok:
             bad.append(c)

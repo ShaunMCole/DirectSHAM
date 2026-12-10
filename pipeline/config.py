@@ -144,6 +144,11 @@ BGS_DONOR_CAT      = FAINT_DATA_DIR / "BGS_BRIGHT_8thDec.fits"
 FSF_LOA_DIR        = Path("/global/cfs/cdirs/desi/vac/dr2/fastspecfit/loa/v2.0/catalogs")
 KCORR_LOA_DIR      = DATA_DIR / "kcorr_loa_model"
 FSF_TRAINING_TABLE = KCORR_LOA_DIR / "fsf_loa_v2.0_main_bright_model.fits"
+# Iron FSF catalogue from which the CWR look-up tables / K polynomials
+# (kcorr_data) were built, via catalogue_analysis.read_fsf.
+FSF_IRON_FILE      = Path.home() / "ShaunColeDESI" / "data" / "fastspec-iron-main-bright.fits"
+# The CWR K-correction directory (pipeline/data symlink target); never written.
+KCORR_CWR_DIR      = DATA_DIR / "kcorr_data"
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).

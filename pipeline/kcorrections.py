@@ -333,7 +333,7 @@ def func(z, a0, a1, a2, a3, a4, a5, a6):
 
 
 
-def gen_kcorr(fsf, regions, colval='REST_GMR_0P1', nbins=10, write=False, rolling=False, adjuster=False, fill_between=False):
+def gen_kcorr(fsf, regions, colval='REST_GMR_0P1', nbins=10, write=False, rolling=False, adjuster=False, fill_between=False, bands=None):
 
     from scipy import interpolate
     from scipy import stats
@@ -342,7 +342,8 @@ def gen_kcorr(fsf, regions, colval='REST_GMR_0P1', nbins=10, write=False, rollin
     import numpy as np
 
     dat_everything = fsf
-    bands = ['R']
+    # bands fitted: K{band}_DERIVED -> jmext_kcorr_{reg}_{band}band_z01.dat. Default r only.
+    bands = ['R'] if bands is None else [b.upper() for b in bands]
 
     if rolling:
         nbins += 2
