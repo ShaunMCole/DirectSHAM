@@ -138,6 +138,13 @@ BGS_ANY_FULL       = DESI_LSS_BASE.parent / "BGS_ANY_full_HPmapcut.dat.fits"
 # FAINT limit (ca.compute_zmax(..., sample='FAINT'), own colour K-correction).
 BGS_DONOR_CAT      = FAINT_DATA_DIR / "BGS_BRIGHT_8thDec.fits"
 
+# FastSpecFit Loa v2.0 (DR2 VAC) — source of the model-only rest-frame colours
+# and fixed-band K-corrections for the new (switch-free) look-up table and
+# K polynomials. Outputs go to their own directory; kcorr_data (CWR) untouched.
+FSF_LOA_DIR        = Path("/global/cfs/cdirs/desi/vac/dr2/fastspecfit/loa/v2.0/catalogs")
+KCORR_LOA_DIR      = DATA_DIR / "kcorr_loa_model"
+FSF_TRAINING_TABLE = KCORR_LOA_DIR / "fsf_loa_v2.0_main_bright_model.fits"
+
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
 # South: inside official mask AND NOT North.
