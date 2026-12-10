@@ -4,6 +4,25 @@ from scipy import stats
 from astropy.table import Table, join
 from scipy.interpolate import interp1d
 from cosmology import cosmo
+import os
+
+# Directory holding the colour look-up tables (ColourLookupTable_{N,S}.fits) and
+# K-correction polynomials (jmext_kcorr_{N,S}_{band}band_z01.dat). The default
+# './data', relative to the working directory, is the historical behaviour (in
+# pipeline/ that is the data symlink to kcorr_data, the CWR files).
+# set_kcorr_dir() redirects every read and write below to another directory.
+KCORR_DIR = './data'
+
+def set_kcorr_dir(path):
+    """Point all look-up table and K-polynomial reads/writes at directory path."""
+    global KCORR_DIR
+    KCORR_DIR = str(path)
+    print('kcorrections: using K-correction directory', KCORR_DIR)
+    return KCORR_DIR
+
+def kcorr_path(name):
+    """Full path of a look-up table / polynomial file in KCORR_DIR."""
+    return os.path.join(KCORR_DIR, name)
 
 # ABSMAG_R= appmag -DMOD(zcos)  -kcorr_r.k(z, rest_GMR) +Qevol*(zcos-0.1) 
 def ABSMAG(appmag,z,rest_GMR,kcorr_r,Qevol,zcos=None):
@@ -105,7 +124,7 @@ def construct_colour_table(fsf, reg, plot=True):
     TableH.meta['COLMAX']=colmax
     TableH.meta['NX']=nx
     TableH.meta['NY']=ny
-    opath='./data/ColourLookupTable_{}.fits'.format(reg)
+    opath=kcorr_path('ColourLookupTable_{}.fits'.format(reg))
     TableH.write(opath,overwrite=True) 
     print('LOOK-UP TABLE GENERATED AND SAVED.')
     # now create corresponding k-corrections in bins of the assigned colour in the region we have already restricted to
@@ -152,7 +171,7 @@ def construct_colour_table(fsf, reg, plot=True):
               colors = prop_cycle.by_key()['color']
                 
                 
-              k_corr_file = './data/jmext_kcorr_{}_rband_z01.dat'.format(reg)
+              k_corr_file = kcorr_path('jmext_kcorr_{}_rband_z01.dat'.format(reg))
               
 
               col_min, col_max, A, B, C, D, E, F, G, col_med = np.loadtxt(k_corr_file, unpack=True)
@@ -215,7 +234,7 @@ def construct_colour_table(fsf, reg, plot=True):
 
 def colour_table_lookup(dat, regmask, reg, replot=True, fresh=False): 
         print('LOADING IN LOOKUP TABLE')
-        opath='./data/ColourLookupTable_{}.fits'.format(reg)
+        opath=kcorr_path('ColourLookupTable_{}.fits'.format(reg))
         TableH=Table.read(opath) 
         # Parameters of the redshift-colour grid
         dzbin=TableH.meta['DZBIN']
@@ -426,7 +445,7 @@ def gen_kcorr(fsf, regions, colval='REST_GMR_0P1', nbins=10, write=False, rollin
             #plt.title('FSF (main, v2.0), PHOTSYS={}, band={}'.format(photsys, band))
             #plt.show()
 
-            opath = './data/jmext_kcorr_{}_{}band_z01.dat'.format(photsys.upper(), band.lower())
+            opath = kcorr_path('jmext_kcorr_{}_{}band_z01.dat'.format(photsys.upper(), band.lower()))
 
 
             
@@ -471,9 +490,7 @@ class DESI_KCorrection(object):
                   e.g. "linear", "cubic". Default is "cubic"
         """
         
-        import os
-        os.environ['CODE_ROOT'] = './'
-        raw_dir = os.environ['CODE_ROOT'] + '/data/'        
+        raw_dir = KCORR_DIR
         #print(os.environ['CODE_ROOT'])
         
         # check pointing to right directory.

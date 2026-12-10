@@ -80,8 +80,14 @@ def main():
     ap.add_argument('--chunk', type=int, default=1_000_000)
     ap.add_argument('--no_restframe', action='store_true',
                     help='skip catalogue_analysis.recompute_rest_col_mag')
+    ap.add_argument('--kcorr_dir', default=None,
+                    help='directory of colour look-up tables and K polynomials '
+                         '(default: ./data, i.e. the CWR kcorr_data via the symlink)')
     args = ap.parse_args()
     import catalogue_analysis as ca
+    import kcorrections
+    if args.kcorr_dir:
+        kcorrections.set_kcorr_dir(args.kcorr_dir)
 
     # ---- 1. full catalogue: FAINT targets ---------------------------------
     full = read_full_faint(args.full, args.chunk)
@@ -176,7 +182,8 @@ def main():
     # ---- write --------------------------------------------------------------
     dat.meta.update({'BGSFILE': args.clustering, 'FULLFILE': args.full,
                      'SAMPLE': 'BGS_FAINT', 'FAINTBIT': BIT_FAINT,
-                     'H0': cosmo.H0.value, 'Om0': cosmo.Om0})
+                     'H0': cosmo.H0.value, 'Om0': cosmo.Om0,
+                     'KCORRDIR': str(Path(kcorrections.KCORR_DIR).resolve())})
     for r in ('N', 'S'):
         dat.meta[f'rlo_{r}'] = SELECTION[r]['faint']
         dat.meta[f'rhi_{r}'] = BGSFAINT_RMAG_LIMIT[r]
