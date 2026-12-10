@@ -35,7 +35,7 @@ sys.path.insert(0, str(PIPELINE_DIR))
 import config
 from pipeline_utils import make_paths, setup_logging
 
-cosmo = FlatLambdaCDM(H0=100, Om0=0.313)
+cosmo = config.cosmo   # analysis cosmology, defined in config.py
 
 # KP bin definitions
 KP_BINS = [(9.5, 10.0), (10.0, 10.5), (10.5, 11.0), (11.0, 12.0)]

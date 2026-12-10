@@ -17,10 +17,14 @@ from astropy.cosmology import FlatLambdaCDM
 # Cosmology
 # =============================================================================
 
-# Standard DESI analysis cosmology, matching cosmology.py which is used by
-# catalogue_analysis.py and MockCode.py throughout the pipeline.
-# All comoving distances are in Mpc/h (H0=100).
-cosmo = FlatLambdaCDM(H0=100, Om0=0.313, Tcmb0=2.725)
+# Analysis cosmology: the single definition for the whole pipeline
+# (cosmology.py, used by catalogue_analysis.py, kcorrections.py and MockCode.py,
+# imports it from here). All comoving distances are in Mpc/h (H0=100).
+# Om0=0.315 (bgs-faint, Dec 2026): DESI fiducial (cosmoprimo DESI(),
+# Omega_m=0.3152 with 0.06 eV neutrino) to <2e-4 mag in distance modulus at
+# z<0.6, and FastSpecFit's DM (Om0=0.315) to <6e-5 mag. The CWR (cwr-dec2026)
+# results used Om0=0.313; the CWR worktree keeps its own copies.
+cosmo = FlatLambdaCDM(H0=100, Om0=0.315, Tcmb0=2.725)
 
 # The Uchuu simulation was run with a slightly different cosmology (Om0=0.3089,
 # consistent with Planck 2015).  This value is used ONLY in make_checkpoint.py

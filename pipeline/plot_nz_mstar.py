@@ -36,8 +36,8 @@ sys.path.insert(0, str(PIPELINE_DIR))
 import config
 from pipeline_utils import make_paths, setup_logging
 
-# Analysis cosmology (matches rest of pipeline)
-cosmo = FlatLambdaCDM(H0=100, Om0=0.313)
+# Analysis cosmology (the pipeline's single definition in config.py)
+cosmo = config.cosmo
 
 FSKY_TOT = None   # computed from fordata random headers at runtime
 

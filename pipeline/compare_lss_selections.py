@@ -49,7 +49,7 @@ from astropy.table import Table
 from astropy.cosmology import FlatLambdaCDM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import cosmo   # FlatLambdaCDM(H0=100, Om0=0.313, Tcmb0=2.725)
+from config import cosmo   # analysis cosmology, defined in config.py
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 MAG_CUT  = -20.7

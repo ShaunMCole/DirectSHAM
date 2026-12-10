@@ -1,5 +1,6 @@
 # cosmology.py
+#
+# Kept so that catalogue_analysis.py, kcorrections.py and MockCode.py can still
+# "from cosmology import cosmo"; the definition lives in config.py only.
 
-from astropy.cosmology import FlatLambdaCDM
-
-cosmo = FlatLambdaCDM(H0=100, Om0=0.313, Tcmb0=2.725)
+from config import cosmo
