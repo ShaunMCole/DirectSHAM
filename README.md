@@ -14,6 +14,27 @@ using the same analysis tools.
 
 The method is described in Cole et al. (2026, MNRAS submitted).
 
+## Branches, versions and reproducibility
+
+| Ref | Contents |
+|-----|----------|
+| tag `cwr-dec2026` (c0d30eb) | Code as used for the paper version submitted to DESI Collaboration Wide Review (Om0 = 0.313, Iron FastSpecFit K-corrections in `kcorr_data`) |
+| branch `bgs-faint` | Current development: extension to BGS-FAINT, Loa model-only colours and K-corrections, Om0 = 0.315 |
+
+**Reproducing the CWR results.** A separate worktree at the tag,
+`~/DirectSHAM-cwr`, holds frozen copies of the analysis modules
+(`catalogue_analysis.py`, `kcorrections.py`, `rootfinders.py`, `cosmology.py`,
+`redshift_weights.py`) as they were when the CWR catalogues were made; before
+running anything there, `source ~/DirectSHAM-cwr/cwr_env.sh` (after
+`cosmodesi_env`) so that neither the `bgs-faint` checkout nor `~/ShaunColeDESI`
+is on the import path. The CWR data products under `$DATA_DIR/16thNov/` and
+`kcorr_data` are read-only. Provenance (module md5s, environment, LSS code
+snapshot) is in `~/cwr_provenance/`.
+
+On `bgs-faint` the analysis modules live in `pipeline/` (imported from
+`~/ShaunColeDESI` on 10 Dec 2026); the pipeline no longer depends on
+`~/ShaunColeDESI`.
+
 ## Structure
 
 ```
@@ -47,7 +68,10 @@ e.g. `lightcone_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/` for the current default
    The K-correction and colour look-up files used by `MockCode.py` are reached
    through `pipeline/data`, a symlink tracked in the repository that points to
    `/global/cfs/cdirs/desi/users/smcole/DirectSHAM/kcorr_data` (readable by
-   group `desi`). Copy that directory and repoint the symlink only if you need
+   group `desi`). These are the CWR (Iron FastSpecFit) files; the Loa
+   model-only set is in `kcorr_loa_model/` and is selected by the
+   `--kcorr_dir` option of the catalogue scripts (see *Input catalogues and
+   K-corrections*). Copy a directory and repoint the symlink only if you need
    your own version.
 2. Edit `pipeline/config.py`. Everything machine-, data- or simulation-specific
    lives there. At minimum:
@@ -96,6 +120,40 @@ seven-snapshot lightcone have been built for this model (Dec 3 2026).
 | `config.py` | Central configuration: data paths, default parameters, cosmology, lightcone shell definitions |
 | `pipeline_utils.py` | Shared utilities: `setup_logging()`, `make_paths()`, `make_lightcone_paths()`, `write_fits_meta()` |
 | `MockCode.py` | Core SHAM engine: shell-by-shell matching, FracZpeak computation, two-parameter colour matching |
+
+### Input catalogues and K-corrections
+
+The look-up tables and K polynomials are read from and written to
+`kcorrections.KCORR_DIR` (default `./data`, i.e. the CWR `kcorr_data` via the
+symlink); `kcorrections.set_kcorr_dir()` or a script's `--kcorr_dir` option
+redirects every read and write. Likewise `redshift_weights.set_wz_dir()` for the
+redshift-failure weight tables `wz_{N,S}.fits`.
+
+| Script | Node | Description |
+|--------|------|-------------|
+| `catalogue_analysis.py`, `kcorrections.py`, `redshift_weights.py`, `rootfinders.py`, `cosmology.py` | — | Analysis modules (selection limits, colour look-up, K-corrections, zmax/zmin/zfmax, redshift-failure weights); `cosmology.py` imports the single definition in `config.py` |
+| `make_fsf_training.py` | compute | Builds the training table from the Loa FastSpecFit catalogues: model-only rest-frame 0.1(g−r) and K-corrections from fixed observed bands (g, r, z, W1), avoiding FSF's nearest-band switches at z ≈ 0.30 and 0.40 |
+| `make_kcorr.py` | compute | Colour look-up tables and K polynomials (r, optionally g z W1) into a chosen directory, running `kcorrections.construct_colour_table` unchanged; `--source iron` reproduces `kcorr_data` (with `--cosmology_om0 0.313`), `--source loa` builds `kcorr_loa_model`; `--compare_to` checks files against another directory (look-up tables exactly, polynomials by max \|ΔK\|) |
+| `augment_bgs.py` | compute | Augmented BGS-BRIGHT catalogue (port of `Augment_BGS_cat.ipynb`): look-up colours, g r z W1 absolute magnitudes, redshift-failure weights, zmax/zmin, zfmax (BGS-FAINT limit), vmax; `--kcorr_dir` required; `--cosmology_om0` for regression tests only |
+| `make_faint_catalogue.py` | compute | BGS-FAINT catalogue from the BGS_ANY clustering and full catalogues, with selection checks, rest-frame colours/magnitudes (`--kcorr_dir`) and Tractor shape parameters (`--vacshape`) |
+| `compare_catalogues.py` | login/compute | Column-by-column comparison of two FITS catalogues (exact or `--atol`); used for all regression tests |
+| `compare_augmented.py` | login | Galaxy-by-galaxy comparison of two augmented catalogues: changes in colour, M_r, zmax, zfmax and the red-sequence peak vs redshift |
+
+### BGS-FAINT
+
+| Script | Node | Description |
+|--------|------|-------------|
+| `faint_selection.py` | — | BGS-FAINT selection: r limits, colour-dependent fibre-magnitude limit, checks against `catalogue_analysis.selection()` |
+| `faint_zmap.py` | — | `FaintBrightZMap`: z_faint ↔ z_bright at fixed M^SHAM (global K-correction at 0.1(g−r)=0.77 plus Q e-correction) |
+| `check_bgs_cuts.py`, `inspect_faint.py` | login | Verify the FAINT/BRIGHT cuts against BGS_ANY_full; column and range inspection |
+| `compare_faint_bright.py` | login | Diagnostic: evolution control (BRIGHT galaxies with zmax ≥ z_f,hi in a target and a lower shell) and FAINT galaxies against volume-weighted BRIGHT donors, shell to shell (not the slice algorithm); fibre-magnitude diagnostics; `--kcorr_dir` should match the catalogues; `--fsf none` skips the Iron FSF overlay |
+| `plot_donor_schematic.py` | login | Explanatory figure: placing the donor shell for a FAINT slice, (a) one colour, (b) two extreme colours, with the real K polynomials |
+
+The FAINT mocks will use the same scheme as BRIGHT: narrow target **slices**
+(200 or more), each cloned from a wider volume-limited donor **shell** of
+SHAM classes (galaxies with the same e-corrected M_r and 0.1(g−r)) that are FAINT
+at the slice redshift. Plans, results and status:
+see the wiki page *BGS-FAINT*.
 
 ### Mock construction (cut-sky)
 
@@ -380,8 +438,14 @@ with fits.open('$1') as h:
 
 All distances in Mpc/h using:
 ```python
-FlatLambdaCDM(H0=100, Om0=0.313, Tcmb0=2.725)
+FlatLambdaCDM(H0=100, Om0=0.315, Tcmb0=2.725)
 ```
+defined once, in `config.py` (`cosmology.py` imports it). Om0 = 0.315 (from
+`bgs-faint`, Dec 2026) matches the DESI fiducial cosmology (cosmoprimo
+`DESI()`, Ω_m = 0.3152 with a 0.06 eV neutrino) to < 2×10⁻⁴ mag in distance
+modulus at z < 0.6, and FastSpecFit's distance modulus to < 6×10⁻⁵ mag. The
+CWR version used Om0 = 0.313 (a difference of 0.0015 mag in distance modulus
+at z = 0.5).
 The Uchuu simulation uses Om0=0.3089 (Planck 2015); this is used only in
 `make_checkpoint.py` for the real-space to redshift mapping of subhaloes.
 
@@ -414,6 +478,17 @@ changing a default in `config.py` changes it everywhere.
 
 ```bash
 cd ~/DirectSHAM/pipeline
+
+# 0. Input catalogues (compute node, once per data release / K-correction version)
+python make_fsf_training.py --lss_check                 # Loa FSF training table
+python make_kcorr.py --source loa --bands G Z W1        # -> $DATA_DIR/kcorr_loa_model
+python augment_bgs.py --kcorr_dir $DATA_DIR/kcorr_loa_model --out <dir>/BGS_BRIGHT_<date>.fits
+python make_faint_catalogue.py --vacshape ~/ShaunColeDESI/sdata/vac.fits \
+       --kcorr_dir $DATA_DIR/kcorr_loa_model --out <dir>/BGS_FAINT_<date>.fits
+#    Regression tests (reproduce the CWR-era products exactly):
+#    python make_kcorr.py --source iron --cosmology_om0 0.313 --out_dir $SCRATCH/kt --compare_to data
+#    python augment_bgs.py --cosmology_om0 0.313 --kcorr_dir data --out $SCRATCH/rebuild.fits
+#    python compare_catalogues.py <old>.fits $SCRATCH/rebuild.fits
 
 # 1. Build the random catalogue (login node, once per data release)
 python make_random.py
@@ -485,6 +560,11 @@ cd \$HOME/DirectSHAM/pipeline && python measure_wp_cigale_bins.py --mode mock --
 |------|------|
 | BGS DR2 data | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov.fits` |
 | BGS augmented (with M*) | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov_augmented.fits` |
+| K-corrections, CWR (Iron FSF) | `$DATA_DIR/kcorr_data/` (= `pipeline/data`; read-only) |
+| K-corrections, Loa model-only | `$DATA_DIR/kcorr_loa_model/` (with the training table `fsf_loa_v2.0_main_bright_model.fits`) |
+| BGS-BRIGHT + BGS-FAINT, Loa K, Om0=0.315 | `$DATA_DIR/LOA_14thDec/BGS_{BRIGHT,FAINT}_14thDec.fits` |
+| BGS-FAINT, CWR K, Om0=0.313 (superseded) | `$DATA_DIR/FAINT_7thDec/` (`BGS_FAINT_7thDec.fits`, `BGS_BRIGHT_8thDec.fits` with zfmax) |
+| Loa FastSpecFit catalogues | `/global/cfs/cdirs/desi/vac/dr2/fastspecfit/loa/v2.0/catalogs/fastspec-loa-main-bright-nside1-hp??.fits` |
 | Fordata randoms | `$DATA_DIR/16thNov/rancat_fordata_{N,S,NGC,SGC}.fits` |
 | Formock randoms | `$DATA_DIR/16thNov/rancat_formock_{N,S,NGC,SGC}.fits` |
 | Mock catalogues (default model) | `$DATA_DIR/16thNov/N_neigh_lum50/seed000_sig_lgv0.24_0.42_fc0.00_al0.03_hm_ahm/mock_{N,S,NGC,SGC}.fits` |
