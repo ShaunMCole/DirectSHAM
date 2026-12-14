@@ -508,7 +508,13 @@ def main():
     ap.add_argument('--outdir', default='.')
     ap.add_argument('--half_dz', type=float, default=HALF_DZ,
                     help='half-width of the Zfaint shells')
+    ap.add_argument('--kcorr_dir', default=None,
+                    help='K polynomials for the global-K M^SHAM mapping (FaintBrightZMap); '
+                         'should match the catalogues (default ./data = CWR kcorr_data)')
     args = ap.parse_args()
+    if args.kcorr_dir:
+        import kcorrections
+        kcorrections.set_kcorr_dir(Path(args.kcorr_dir).expanduser())
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
