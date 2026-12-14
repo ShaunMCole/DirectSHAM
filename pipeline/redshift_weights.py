@@ -5,6 +5,20 @@ import matplotlib.pyplot as plt
 from astropy.table import join,Table,Column,vstack,setdiff
 from scipy import stats
 import catalogue_analysis as ca
+import os
+
+# Directory of the redshift-weight look-up tables wz_{N,S}.fits. The default
+# './data' (relative to the working directory) is the historical behaviour; in
+# pipeline/ that is the data symlink to kcorr_data (CWR). set_wz_dir() redirects
+# both the write (construct_weight_table) and the read (assign_redshift_weight).
+WZ_DIR = './data'
+
+def set_wz_dir(path):
+    """Point the wz_{reg}.fits reads/writes at directory path."""
+    global WZ_DIR
+    WZ_DIR = str(path)
+    print('redshift_weights: using wz directory', WZ_DIR)
+    return WZ_DIR
 
 
 #  Assign redshift incompleteness weights from a look-up table that has been pre-computed by redshift_weights.ipynb
@@ -18,7 +32,7 @@ def assign_redshift_weight(dat,regions,add_sys=False,plot=False):
     for reg in regions:
 
         # Read pre-computed redshift weight look-up table
-        opath='./data/wz_{}.fits'.format(reg)
+        opath=os.path.join(WZ_DIR, 'wz_{}.fits'.format(reg))
         TableH=Table.read(opath) 
         nx=TableH.meta['NX']
         ny=TableH.meta['NY']
@@ -76,14 +90,19 @@ def assign_redshift_weight(dat,regions,add_sys=False,plot=False):
         dat['WEIGHT_ZLOOKUP'][regmask] = 1.0/( wa*Harray[i2[0],i2[1]]+wb*Harray[j2[0],i2[1]]+wc*Harray[i2[0],j2[1]]+wd*Harray[j2[0],j2[1]] )
         print('ZWEIGHT ASSIGNED. to ', np.count_nonzero(regmask))
 
-
-        #Save the old weights that come with the clustering catalogue
+    # Save the weights that came with the clustering catalogue, then overwrite the
+    # combined weight using the new redshift weight (by default ignoring the
+    # systematic weights). Done once, after all regions: previously this sat inside
+    # the region loop, so from the second region on WEIGHT_OLD held the already
+    # recomputed weights instead of the catalogue's (WEIGHT itself was unaffected).
+    if 'WEIGHT_OLD' in dat.colnames:
+        print('WEIGHT_OLD already present (weights assigned before): kept unchanged')
+    else:
         dat['WEIGHT_OLD'] = dat['WEIGHT']
-        #Overwrite the combined weights using the new redshift weight and by default ignoring the systematic weights
-        dat['WEIGHT'] = dat['WEIGHT_COMP'] * dat['WEIGHT_ZLOOKUP']
-        if add_sys:
-           print('WARNING: INCLUDING WEIGHT_SYS!!!')
-           dat['WEIGHT'] = dat['WEIGHT_COMP'] * dat['WEIGHT_ZLOOKUP'] * dat['WEIGHT_SYS']
+    dat['WEIGHT'] = dat['WEIGHT_COMP'] * dat['WEIGHT_ZLOOKUP']
+    if add_sys:
+       print('WARNING: INCLUDING WEIGHT_SYS!!!')
+       dat['WEIGHT'] = dat['WEIGHT_COMP'] * dat['WEIGHT_ZLOOKUP'] * dat['WEIGHT_SYS']
 
 
 
@@ -269,7 +288,7 @@ def construct_weight_table(clus, full, observed, zgood, plot=True):
         TableH.meta['FIB_F']=fibmag_faint
         TableH.meta['NX']=nx
         TableH.meta['NY']=ny
-        opath='./data/wz_{}.fits'.format(reg)
+        opath=os.path.join(WZ_DIR, 'wz_{}.fits'.format(reg))
         TableH.write(opath,overwrite=True) 
         print('LOOK-UP TABLE GENERATED AND SAVED.')    
             

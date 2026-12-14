@@ -19,12 +19,18 @@ Sources
                   colours and fixed-band K (KG/KR/KZ/KW1_DERIVED available).
 
 --compare_to DIR compares every file written with the file of the same name in
-DIR: FITS look-up tables element by element, polynomial tables numerically.
+DIR: FITS look-up tables element by element; polynomial tables by the K-correction
+they give (max |dK| over 0.01<z<0.6, 0<(g-r)_0<1.1, must be <= --ktol), since a
+6th-order fit can land on visibly different top coefficients for the same curve.
+
+--cosmology_om0: read_fsf (iron) builds KR_DERIVED with the analysis distance
+modulus, so the CWR files are only reproduced with --cosmology_om0 0.313. The
+loa training table is cosmology-independent.
 
 Usage
     cd ~/DirectSHAM/pipeline; cosmodesi_env
     # regression test: rebuild the CWR files from Iron into scratch
-    python make_kcorr.py --source iron --out_dir $SCRATCH/kcorr_iron_test --compare_to data
+    python make_kcorr.py --source iron --cosmology_om0 0.313 --out_dir $SCRATCH/kcorr_iron_test --compare_to data
     # new switch-free K-corrections
     python make_kcorr.py --source loa --out_dir /global/cfs/cdirs/desi/users/smcole/DirectSHAM/kcorr_loa_model
 """
@@ -42,7 +48,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import FSF_IRON_FILE, FSF_TRAINING_TABLE, KCORR_LOA_DIR, KCORR_CWR_DIR
 
 
-def compare_dirs(out_dir, ref_dir, names):
+def max_dk(dir_a, dir_b, name):
+    """Largest |K_a - K_b| over 0.01<z<0.6, 0<(g-r)_0<1.1 for one polynomial file."""
+    import kcorrections as k
+    reg, band = name.split('_')[2], name.split('_')[3].replace('band', '')
+    z = np.linspace(0.01, 0.6, 120)
+    keep = k.KCORR_DIR
+    K = []
+    for d in (dir_a, dir_b):
+        k.set_kcorr_dir(d)
+        kc = k.DESI_KCorrection(band=band.upper(), file='jmext', photsys=reg)
+        K.append(np.array([kc.k(z, np.full(z.size, c)) for c in np.linspace(0.0, 1.1, 23)]))
+    k.set_kcorr_dir(keep)
+    return float(np.max(np.abs(K[0] - K[1])))
+
+
+def compare_dirs(out_dir, ref_dir, names, ktol=1e-6):
     allok = True
     print(f"\nComparing with {ref_dir}:")
     for name in names:
@@ -71,9 +92,9 @@ def compare_dirs(out_dir, ref_dir, names):
                 ok, msg = False, f"shape {A.shape} vs {B.shape}"
             else:
                 d = np.max(np.abs(A - B))
-                rel = np.max(np.abs(A - B) / np.maximum(np.abs(B), 1e-30))
-                ok = d == 0
-                msg = f"max|diff| {d:.3g} (max rel {rel:.3g})"
+                dk = max_dk(out_dir, ref_dir, name) if d > 0 else 0.0
+                ok = dk <= ktol
+                msg = f"coefficients max|diff| {d:.3g}; K max|dK| {dk:.2e}"
         print(f"  {'ok ' if ok else 'BAD'} {name}: {msg}")
         allok &= ok
     print("ALL IDENTICAL" if allok else "DIFFERENCES FOUND")
@@ -93,8 +114,15 @@ def main():
     ap.add_argument('--compare_to', default=None,
                     help='directory of reference files to compare with (e.g. data)')
     ap.add_argument('--overwrite', action='store_true')
+    ap.add_argument('--ktol', type=float, default=1e-6,
+                    help='--compare_to tolerance on |dK| in mag (default 1e-6)')
+    ap.add_argument('--cosmology_om0', type=float, default=None,
+                    help='override config.cosmo Om0 (iron regression test: 0.313)')
     args = ap.parse_args()
 
+    if args.cosmology_om0 is not None:
+        import config
+        config.override_cosmology(args.cosmology_om0)
     import kcorrections as k
 
     if args.out_dir is None:
@@ -142,7 +170,7 @@ def main():
     print(f"\nwrote to {out_dir}:", ' '.join(names))
 
     if args.compare_to:
-        ok = compare_dirs(out_dir, Path(args.compare_to).expanduser().resolve(), names)
+        ok = compare_dirs(out_dir, Path(args.compare_to).expanduser().resolve(), names, ktol=args.ktol)
         sys.exit(0 if ok else 1)
 
 

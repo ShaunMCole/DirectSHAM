@@ -34,6 +34,21 @@ cosmo = FlatLambdaCDM(H0=100, Om0=0.315, Tcmb0=2.725)
 # sub-percent inconsistency in the mock redshifts is negligible.
 cosmo_uchuu = FlatLambdaCDM(H0=100, Om0=0.3089, Tcmb0=2.725)
 
+
+def override_cosmology(Om0):
+    """Replace the analysis cosmology, for regression tests that must reproduce
+    an older product (e.g. Om0=0.313 for the CWR catalogues). Must be called
+    before cosmology / catalogue_analysis / kcorrections are imported, as they
+    bind config.cosmo at import time."""
+    import sys
+    global cosmo
+    for m in ('cosmology', 'catalogue_analysis', 'kcorrections', 'redshift_weights'):
+        if m in sys.modules:
+            raise RuntimeError(f"override_cosmology: {m} already imported; call this first")
+    cosmo = FlatLambdaCDM(H0=100, Om0=Om0, Tcmb0=2.725)
+    print(f"config: analysis cosmology OVERRIDDEN to {cosmo}")
+    return cosmo
+
 # =============================================================================
 # Top-level directory layout
 # =============================================================================
@@ -137,6 +152,9 @@ FAINT_DATA_DATE = "7thDec"
 FAINT_DATA_DIR  = DATA_DIR / f"FAINT_{FAINT_DATA_DATE}"
 BGS_ANY_CLUSTERING = DESI_LSS_BASE / "BGS_ANY_clustering.dat.fits"
 BGS_ANY_FULL       = DESI_LSS_BASE.parent / "BGS_ANY_full_HPmapcut.dat.fits"
+# BGS-BRIGHT inputs to augment_bgs.py (as in Augment_BGS_cat.ipynb, FileSet='Y3').
+BGS_BRIGHT_CLUSTERING = DESI_LSS_BASE / "BGS_BRIGHT_clustering.dat.fits"
+BGS_BRIGHT_FULL       = DESI_LSS_BASE.parent / "BGS_BRIGHT_full_HPmapcut.dat.fits"
 # BRIGHT catalogue for FAINT donors: the 16thNov CWR catalogue rebuilt on 8 Dec
 # 2026 (zmax identical) plus zfmax, the redshift at which each galaxy reaches the
 # FAINT limit (ca.compute_zmax(..., sample='FAINT'), own colour K-correction).
