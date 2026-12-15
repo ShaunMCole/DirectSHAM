@@ -15,6 +15,8 @@ kcorrections / redshift_weights functions in the same order:
      (writes wz_{N,S}.fits to --wz_dir); rw.assign_redshift_weight   [cell 11]
   4. join MORPHTYPE, EBV, PSFDEPTH_R, GALDEPTH_R, MW_TRANSMISSION_R, SHAPE_R
      from the full catalogue                                         [cell 12]
+     (+ FLUX_R, FIBERFLUX_R, and SHAPE_E1, SHAPE_E2, SERSIC from the shape VAC
+     --vacshape: Tractor profile parameters for fibre fluxes; not in the notebook)
   5. ca.compute_zmax (zmax, zmin) and ca.compute_zmax(sample='FAINT') (zfmax)
                                                                 [cells 20, 21]
   6. ca.add_vminvmax; header metadata; write                    [cells 25, 26]
@@ -74,6 +76,8 @@ def main():
                     help='override config.cosmo Om0 (regression tests only, e.g. 0.313)')
     ap.add_argument('--regions', nargs='+', default=['N', 'S'])
     ap.add_argument('--overwrite', action='store_true')
+    ap.add_argument('--vacshape', default=str(config.VACSHAPE_FILE),
+                    help="shape VAC for SHAPE_E1, SHAPE_E2, SERSIC ('none' to skip)")
     ap.add_argument('--drop_nonfinite', action='store_true',
                     help='drop galaxies whose look-up colour or M_r is NaN (default: stop, '
                          'since compute_zmax cannot converge for them)')
@@ -142,7 +146,8 @@ def main():
     del zgood, observed, starmask
 
     # ---- 4. extra columns from the full catalogue (cell 12) -----------------
-    keep = ['TARGETID', 'MORPHTYPE', 'EBV', 'PSFDEPTH_R', 'GALDEPTH_R', 'MW_TRANSMISSION_R', 'SHAPE_R']
+    keep = ['TARGETID', 'MORPHTYPE', 'EBV', 'PSFDEPTH_R', 'GALDEPTH_R', 'MW_TRANSMISSION_R', 'SHAPE_R',
+            'FLUX_R', 'FIBERFLUX_R']            # raw (not dereddened), for fibre fluxes
     fullkeep = full[keep].copy()
     del full
     n0 = len(dat)
@@ -150,6 +155,10 @@ def main():
     if len(dat) != n0:
         print(f"WARNING: table changed length when matching to full: {n0} -> {len(dat)}")
     log(f"joined full-catalogue columns: {len(dat)} rows")
+    if args.vacshape.lower() != 'none':
+        from fibre_flux import add_vac_shapes
+        nhit = add_vac_shapes(dat, Path(args.vacshape).expanduser())
+        log(f"vacshape: SHAPE_E1, SHAPE_E2, SERSIC matched for {nhit} of {len(dat)}")
 
     # ---- 5. zmax, zmin, zfmax (cells 20, 21) --------------------------------
     ca.compute_zmax(dat, regions)

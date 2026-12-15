@@ -92,3 +92,23 @@ def rescale_radius(shape_r, z_old, z_new, cosmo=None):
     da_old = cosmo.angular_diameter_distance(np.asarray(z_old)).value
     da_new = cosmo.angular_diameter_distance(np.asarray(z_new)).value
     return np.asarray(shape_r) * da_old / da_new
+
+
+def add_vac_shapes(dat, path):
+    """Add SHAPE_E1, SHAPE_E2, SERSIC (Tractor shape parameters, from the shape
+    VAC, e.g. sdata/vac.fits) to table dat, matched on TARGETID; NaN where
+    unmatched. Duplicate TARGETIDs (brick overlaps) keep the first. Returns the
+    number matched."""
+    import fitsio
+    vs = fitsio.read(str(path), columns=['TARGETID', 'SHAPE_E1', 'SHAPE_E2', 'SERSIC'])
+    vs = vs[np.argsort(vs['TARGETID'], kind='stable')]
+    first = np.concatenate([[True], vs['TARGETID'][1:] != vs['TARGETID'][:-1]])
+    vs = vs[first]
+    t = np.asarray(dat['TARGETID'])
+    j = np.clip(np.searchsorted(vs['TARGETID'], t), 0, len(vs) - 1)
+    hit = vs['TARGETID'][j] == t
+    for c in ('SHAPE_E1', 'SHAPE_E2', 'SERSIC'):
+        col = np.full(len(t), np.nan, np.float32)
+        col[hit] = vs[c][j[hit]]
+        dat[c] = col
+    return int(hit.sum())

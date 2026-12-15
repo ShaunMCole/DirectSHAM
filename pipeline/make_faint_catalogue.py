@@ -166,18 +166,9 @@ def main():
 
     # ---- 6. optional VAC shapes --------------------------------------------
     if args.vacshape:
-        vs = fitsio.read(args.vacshape, columns=['TARGETID', 'SHAPE_E1', 'SHAPE_E2', 'SERSIC'])
-        vs = vs[np.argsort(vs['TARGETID'], kind='stable')]
-        first = np.concatenate([[True], vs['TARGETID'][1:] != vs['TARGETID'][:-1]])
-        vs = vs[first]                                   # brick-overlap duplicates
-        t = np.asarray(dat['TARGETID'])
-        j = np.clip(np.searchsorted(vs['TARGETID'], t), 0, len(vs) - 1)
-        hit = vs['TARGETID'][j] == t
-        for c in ('SHAPE_E1', 'SHAPE_E2', 'SERSIC'):
-            col = np.full(len(t), np.nan, np.float32)
-            col[hit] = vs[c][j[hit]]
-            dat[c] = col
-        log(f"vacshape: matched {hit.sum()} of {len(t)}")
+        from fibre_flux import add_vac_shapes
+        nhit = add_vac_shapes(dat, args.vacshape)
+        log(f"vacshape: matched {nhit} of {len(dat)}")
 
     # ---- write --------------------------------------------------------------
     dat.meta.update({'BGSFILE': args.clustering, 'FULLFILE': args.full,

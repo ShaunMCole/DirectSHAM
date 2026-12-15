@@ -174,6 +174,9 @@ KCORR_CWR_DIR      = DATA_DIR / "kcorr_data"
 # Fibre-flux fraction table (make_fibre_table.py, in the DR9 legacypipe container):
 # FIBERFLUX/FLUX vs Tractor profile, 1" FWHM Gaussian seeing, 1.5" fibre.
 FIBRE_TABLE        = DATA_DIR / "fibre" / "fibre_fraction_dr9.fits"
+# Shape VAC with Tractor SHAPE_E1, SHAPE_E2, SERSIC by TARGETID (not in the LSS
+# full catalogues); used by augment_bgs.py and make_faint_catalogue.py.
+VACSHAPE_FILE      = Path.home() / "ShaunColeDESI" / "sdata" / "vac.fits"
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
