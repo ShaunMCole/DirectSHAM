@@ -94,7 +94,7 @@ def main():
         fr = []
         for dx, dy in offsets:
             sx, sy = x0c + dx, y0c + dy
-            ok, ra, dec = targetwcs.pixelxy2radec(sx + 1., sy + 1.)   # Tan is 1-indexed
+            ra, dec = targetwcs.pixelxy2radec(sx + 1., sy + 1.)   # Tan is 1-indexed; returns (ra, dec)
             src = make_src(RaDecPos(ra, dec))
             patch = src.getUnitFluxModelPatches(faketim)[0]
             data[:, :] = 0.
