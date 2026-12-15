@@ -510,7 +510,7 @@ def main():
                     help='half-width of the Zfaint shells')
     ap.add_argument('--kcorr_dir', default=None,
                     help='K polynomials for the global-K M^SHAM mapping (FaintBrightZMap); '
-                         'should match the catalogues (default ./data = CWR kcorr_data)')
+                         'should match the catalogues (default config.KCORR_DIR)')
     args = ap.parse_args()
     if args.kcorr_dir:
         import kcorrections

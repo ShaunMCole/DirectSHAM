@@ -7,11 +7,15 @@ from cosmology import cosmo
 import os
 
 # Directory holding the colour look-up tables (ColourLookupTable_{N,S}.fits) and
-# K-correction polynomials (jmext_kcorr_{N,S}_{band}band_z01.dat). The default
-# './data', relative to the working directory, is the historical behaviour (in
-# pipeline/ that is the data symlink to kcorr_data, the CWR files).
-# set_kcorr_dir() redirects every read and write below to another directory.
-KCORR_DIR = './data'
+# K-correction polynomials (jmext_kcorr_{N,S}_{band}band_z01.dat). The default is
+# config.KCORR_DIR (on bgs-faint: the Loa model-only set, kcorr_loa_model);
+# './data' (in pipeline/ the symlink to kcorr_data, the CWR files) if config
+# cannot be imported. set_kcorr_dir() redirects every read and write below.
+try:
+    from config import KCORR_DIR as _KCORR_DEFAULT
+    KCORR_DIR = str(_KCORR_DEFAULT)
+except ImportError:
+    KCORR_DIR = './data'
 
 def set_kcorr_dir(path):
     """Point all look-up table and K-polynomial reads/writes at directory path."""

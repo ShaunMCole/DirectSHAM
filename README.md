@@ -560,13 +560,18 @@ cd \$HOME/DirectSHAM/pipeline && python measure_wp_cigale_bins.py --mode mock --
 
 ## Data locations (NERSC)
 
-| Item | Path |
-|------|------|
-| BGS DR2 data | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov.fits` |
+On `bgs-faint`, `config.DATA_DATE = "LOA_14thDec"`, so new randoms, model
+directories, checkpoints and mocks go under `$DATA_DIR/LOA_14thDec/`, with the
+same layout as the CWR tree below. The CWR rows refer to `$DATA_DIR/16thNov/`
+(`DATA_DATE = "16thNov"`, CWR worktree).
+
+| Product | Location |
+|---------|----------|
+| BGS DR2 data (CWR) | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov.fits` |
 | BGS augmented (with M*) | `$DATA_DIR/16thNov/BGS_BRIGHT_16thNov_augmented.fits` |
 | K-corrections, CWR (Iron FSF) | `$DATA_DIR/kcorr_data/` (= `pipeline/data`; read-only) |
 | K-corrections, Loa model-only | `$DATA_DIR/kcorr_loa_model/` (with the training table `fsf_loa_v2.0_main_bright_model.fits`) |
-| BGS-BRIGHT + BGS-FAINT, Loa K, Om0=0.315 | `$DATA_DIR/LOA_14thDec/BGS_{BRIGHT,FAINT}_14thDec.fits` |
+| BGS-BRIGHT + BGS-FAINT, Loa K, Om0=0.315 (current `DATA_DATE`) | `$DATA_DIR/LOA_14thDec/BGS_{BRIGHT,FAINT}_LOA_14thDec.fits` |
 | BGS-FAINT, CWR K, Om0=0.313 (superseded) | `$DATA_DIR/FAINT_7thDec/` (`BGS_FAINT_7thDec.fits`, `BGS_BRIGHT_8thDec.fits` with zfmax) |
 | Fibre-flux fraction table | `$DATA_DIR/fibre/fibre_fraction_dr9.fits` (`config.FIBRE_TABLE`) |
 | Loa FastSpecFit catalogues | `/global/cfs/cdirs/desi/vac/dr2/fastspecfit/loa/v2.0/catalogs/fastspec-loa-main-bright-nside1-hp??.fits` |

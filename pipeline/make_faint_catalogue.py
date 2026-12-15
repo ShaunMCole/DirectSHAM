@@ -82,7 +82,7 @@ def main():
                     help='skip catalogue_analysis.recompute_rest_col_mag')
     ap.add_argument('--kcorr_dir', default=None,
                     help='directory of colour look-up tables and K polynomials '
-                         '(default: ./data, i.e. the CWR kcorr_data via the symlink)')
+                         '(default: config.KCORR_DIR)')
     args = ap.parse_args()
     import catalogue_analysis as ca
     import kcorrections

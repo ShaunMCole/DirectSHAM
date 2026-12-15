@@ -71,7 +71,10 @@ DATA_DIR = Path("/global/cfs/cdirs/desi/users/smcole/DirectSHAM")
 
 # Date/version tags used throughout the pipeline.  Changing these here
 # updates all downstream filenames automatically.
-DATA_DATE     = "16thNov"
+# bgs-faint: "LOA_14thDec" = loa-v1 v2.1 LSS catalogues, Loa FastSpecFit
+# model-only K-corrections, Om0 = 0.315. The CWR results used "16thNov"
+# (read-only; reproduce them from the CWR worktree, ~/DirectSHAM-cwr).
+DATA_DATE     = "LOA_14thDec"
 LSS_VERSION   = "v2.1"
 DATA_DATE_DIR = DATA_DIR / DATA_DATE   # root for all date-specific files
 
@@ -147,18 +150,19 @@ BGSFAINT_RMAG_LIMIT = {"N": 20.22, "S": 20.175}
 # c = (z - W1) - 1.2 (g - r) + 1.2
 BGSFAINT_RFIB_LIMIT = {"N": (20.79, 21.54), "S": (20.75, 21.50)}
 
-# BGS-FAINT working data: kept apart from DATA_DATE_DIR (the CWR BRIGHT tree).
-FAINT_DATA_DATE = "7thDec"
-FAINT_DATA_DIR  = DATA_DIR / f"FAINT_{FAINT_DATA_DATE}"
+# BGS-FAINT data: in the same tree as BRIGHT (BGS_FAINT_{DATA_DATE}.fits).
+# (The superseded CWR-K version is in DATA_DIR / "FAINT_7thDec".)
+FAINT_DATA_DATE = DATA_DATE
+FAINT_DATA_DIR  = DATA_DATE_DIR
 BGS_ANY_CLUSTERING = DESI_LSS_BASE / "BGS_ANY_clustering.dat.fits"
 BGS_ANY_FULL       = DESI_LSS_BASE.parent / "BGS_ANY_full_HPmapcut.dat.fits"
 # BGS-BRIGHT inputs to augment_bgs.py (as in Augment_BGS_cat.ipynb, FileSet='Y3').
 BGS_BRIGHT_CLUSTERING = DESI_LSS_BASE / "BGS_BRIGHT_clustering.dat.fits"
 BGS_BRIGHT_FULL       = DESI_LSS_BASE.parent / "BGS_BRIGHT_full_HPmapcut.dat.fits"
-# BRIGHT catalogue for FAINT donors: the 16thNov CWR catalogue rebuilt on 8 Dec
-# 2026 (zmax identical) plus zfmax, the redshift at which each galaxy reaches the
-# FAINT limit (ca.compute_zmax(..., sample='FAINT'), own colour K-correction).
-BGS_DONOR_CAT      = FAINT_DATA_DIR / "BGS_BRIGHT_8thDec.fits"
+# BRIGHT catalogue for FAINT donors: the augmented BRIGHT catalogue itself, which
+# has zfmax (the redshift at which each galaxy reaches the FAINT limit) and the
+# Tractor shape columns for fibre fluxes.
+BGS_DONOR_CAT      = BGS_CAT
 
 # FastSpecFit Loa v2.0 (DR2 VAC) — source of the model-only rest-frame colours
 # and fixed-band K-corrections for the new (switch-free) look-up table and
@@ -171,6 +175,9 @@ FSF_TRAINING_TABLE = KCORR_LOA_DIR / "fsf_loa_v2.0_main_bright_model.fits"
 FSF_IRON_FILE      = Path.home() / "ShaunColeDESI" / "data" / "fastspec-iron-main-bright.fits"
 # The CWR K-correction directory (pipeline/data symlink target); never written.
 KCORR_CWR_DIR      = DATA_DIR / "kcorr_data"
+# Default K-correction directory for kcorrections.py (and so for every script
+# that does not pass --kcorr_dir): the Loa model-only set on bgs-faint.
+KCORR_DIR          = KCORR_LOA_DIR
 # Fibre-flux fraction table (make_fibre_table.py, in the DR9 legacypipe container):
 # FIBERFLUX/FLUX vs Tractor profile, 1" FWHM Gaussian seeing, 1.5" fibre.
 FIBRE_TABLE        = DATA_DIR / "fibre" / "fibre_fraction_dr9.fits"
