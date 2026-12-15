@@ -148,6 +148,10 @@ redshift-failure weight tables `wz_{N,S}.fits`.
 | `check_bgs_cuts.py`, `inspect_faint.py` | login | Verify the FAINT/BRIGHT cuts against BGS_ANY_full; column and range inspection |
 | `compare_faint_bright.py` | login | Diagnostic: evolution control (BRIGHT galaxies with zmax ≥ z_f,hi in a target and a lower shell) and FAINT galaxies against volume-weighted BRIGHT donors, shell to shell (not the slice algorithm); fibre-magnitude diagnostics; `--kcorr_dir` should match the catalogues; `--fsf none` skips the Iron FSF overlay |
 | `plot_donor_schematic.py` | login | Explanatory figure: placing the donor shell for a FAINT slice, (a) one colour, (b) two extreme colours, with the real K polynomials |
+| `make_fibre_table.py` | login (shifter) | Fibre-flux fraction table (FIBERFLUX/FLUX vs Tractor profile), computed exactly as legacypipe DR9 does: run in `shifter --image=legacysurvey/legacypipe:DR9.6.7` |
+| `fibre_flux.py` | — | `FibreFraction` interpolates the table (reproduces catalogue FIBERFLUX_R to ≈ 0.1%); `rescale_radius` (fixed physical size); `add_vac_shapes` |
+| `check_fibre_flux.py` | login | Predicted vs catalogue FIBERFLUX_R, by MORPHTYPE |
+| `clone_photometry.py` | — | Observed g, r, z, W1, fibre magnitude, fibre colour and FAINT selection for galaxies moved to a new redshift (differential K and e-corrections); own-redshift and ABSMAG-route tests |
 
 The FAINT mocks will use the same scheme as BRIGHT: narrow target **slices**
 (200 or more), each cloned from a wider volume-limited donor **shell** of
@@ -564,6 +568,7 @@ cd \$HOME/DirectSHAM/pipeline && python measure_wp_cigale_bins.py --mode mock --
 | K-corrections, Loa model-only | `$DATA_DIR/kcorr_loa_model/` (with the training table `fsf_loa_v2.0_main_bright_model.fits`) |
 | BGS-BRIGHT + BGS-FAINT, Loa K, Om0=0.315 | `$DATA_DIR/LOA_14thDec/BGS_{BRIGHT,FAINT}_14thDec.fits` |
 | BGS-FAINT, CWR K, Om0=0.313 (superseded) | `$DATA_DIR/FAINT_7thDec/` (`BGS_FAINT_7thDec.fits`, `BGS_BRIGHT_8thDec.fits` with zfmax) |
+| Fibre-flux fraction table | `$DATA_DIR/fibre/fibre_fraction_dr9.fits` (`config.FIBRE_TABLE`) |
 | Loa FastSpecFit catalogues | `/global/cfs/cdirs/desi/vac/dr2/fastspecfit/loa/v2.0/catalogs/fastspec-loa-main-bright-nside1-hp??.fits` |
 | Fordata randoms | `$DATA_DIR/16thNov/rancat_fordata_{N,S,NGC,SGC}.fits` |
 | Formock randoms | `$DATA_DIR/16thNov/rancat_formock_{N,S,NGC,SGC}.fits` |
