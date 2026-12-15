@@ -37,8 +37,8 @@ def main():
     ap.add_argument('--table', default=None, help='fibre table (default config.FIBRE_TABLE)')
     ap.add_argument('--plot', default=None)
     ap.add_argument('--nmax', type=int, default=None, help='use only the first N rows')
-    ap.add_argument('--interp', default='log', choices=('log', 'linear'),
-                    help='interpolate log10(fraction) (default) or the fraction')
+    ap.add_argument('--interp', default='linear', choices=('log', 'linear'),
+                    help='interpolate the fraction (default) or log10(fraction)')
     args = ap.parse_args()
 
     have = fitsio.FITS(args.cat)[1].get_colnames()

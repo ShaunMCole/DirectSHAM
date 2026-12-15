@@ -12,10 +12,11 @@ For a clone moved from redshift z_old to z_new, keep the physical size:
 and use r_new (with the clone's new total flux) in fraction().
 
 Interpolation: bilinear in (log10 r, |e|) for REX/EXP/DEV and trilinear in
-(n, |e|, log10 r) for SER, of log10(fraction) by default (interp='log'; the
-fraction falls roughly as a power of r at large r, which linear interpolation of
-the fraction itself overestimates between grid radii) or of the fraction
-(interp='linear'); PSF and DUP (Gaia) sources use the point-source
+(n, |e|, log10 r) for SER, of the fraction (interp='linear', default) or of
+log10(fraction) (interp='log'). With the 150-radius table, linear reproduces the
+catalogue FIBERFLUX_R with median ratio 1.0000 (log: 0.9996); with a 50-radius
+table linear overestimates between grid radii at large r (up to ~0.6%) and log
+underestimates (~0.1%); PSF and DUP (Gaia) sources use the point-source
 fraction. Radii below the grid use the smallest-radius value (the profile is then
 unresolved); radii above it are clipped (counted in .n_clipped).
 """
@@ -37,7 +38,7 @@ def _interp_axis(x, grid):
 
 
 class FibreFraction:
-    def __init__(self, path=None, interp='log'):
+    def __init__(self, path=None, interp='linear'):
         if interp not in ('log', 'linear'):
             raise ValueError("interp must be 'log' or 'linear'")
         self.interp = interp
