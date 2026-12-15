@@ -171,6 +171,9 @@ FSF_TRAINING_TABLE = KCORR_LOA_DIR / "fsf_loa_v2.0_main_bright_model.fits"
 FSF_IRON_FILE      = Path.home() / "ShaunColeDESI" / "data" / "fastspec-iron-main-bright.fits"
 # The CWR K-correction directory (pipeline/data symlink target); never written.
 KCORR_CWR_DIR      = DATA_DIR / "kcorr_data"
+# Fibre-flux fraction table (make_fibre_table.py, in the DR9 legacypipe container):
+# FIBERFLUX/FLUX vs Tractor profile, 1" FWHM Gaussian seeing, 1.5" fibre.
+FIBRE_TABLE        = DATA_DIR / "fibre" / "fibre_fraction_dr9.fits"
 
 # Sky mask boundaries that define North vs South within the DESI footprint.
 # North: RA in [85, 305] AND DEC > 32.375 (AND inside official mask).
