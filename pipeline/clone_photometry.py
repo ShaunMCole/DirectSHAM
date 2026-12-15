@@ -196,7 +196,7 @@ def main():
             print(f"  median shifts: dr {np.nanmedian(o['rmag'] - d['rmag'][keep]):+.3f}  "
                   f"drfib {np.nanmedian(o['rfib'] - rfib_cat[keep]):+.3f}  "
                   f"dfibcol {np.nanmedian(o['fibcol'] - fibcol_cat[keep]):+.4f}  "
-                  f"shape_r ratio {np.median(o['shape_r'] / d['SHAPE_R'][keep]):.4f}")
+                  f"shape_r ratio {np.median((o['shape_r'] / d['SHAPE_R'][keep])[d['SHAPE_R'][keep] > 0]):.4f}")
             print(f"  fraction passing the FAINT selection: {o['passes_faint'].mean():.4f}")
     print(f"\nK directory: {cp.kcorr_dir}; fibre table: {cp.ff.path}")
 

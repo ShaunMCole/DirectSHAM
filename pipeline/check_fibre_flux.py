@@ -37,6 +37,8 @@ def main():
     ap.add_argument('--table', default=None, help='fibre table (default config.FIBRE_TABLE)')
     ap.add_argument('--plot', default=None)
     ap.add_argument('--nmax', type=int, default=None, help='use only the first N rows')
+    ap.add_argument('--interp', default='log', choices=('log', 'linear'),
+                    help='interpolate log10(fraction) (default) or the fraction')
     args = ap.parse_args()
 
     have = fitsio.FITS(args.cat)[1].get_colnames()
@@ -45,7 +47,8 @@ def main():
         sys.exit(f"catalogue lacks {missing}")
     rows = None if args.nmax is None else np.arange(args.nmax)
     d = fitsio.read(args.cat, columns=COLS, rows=rows)
-    ff = FibreFraction(args.table)
+    ff = FibreFraction(args.table, interp=args.interp)
+    print(f"interpolation: {ff.interp}")
     print(f"table {ff.path}: PSF fraction {ff.psf:.5f}; "
           f"r grid {10**ff.logr[0]:.3g}-{10**ff.logr[-1]:.3g} arcsec; n grid {ff.sersic[0]}-{ff.sersic[-1]}")
 

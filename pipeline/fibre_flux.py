@@ -12,7 +12,10 @@ For a clone moved from redshift z_old to z_new, keep the physical size:
 and use r_new (with the clone's new total flux) in fraction().
 
 Interpolation: bilinear in (log10 r, |e|) for REX/EXP/DEV and trilinear in
-(n, |e|, log10 r) for SER; PSF and DUP (Gaia) sources use the point-source
+(n, |e|, log10 r) for SER, of log10(fraction) by default (interp='log'; the
+fraction falls roughly as a power of r at large r, which linear interpolation of
+the fraction itself overestimates between grid radii) or of the fraction
+(interp='linear'); PSF and DUP (Gaia) sources use the point-source
 fraction. Radii below the grid use the smallest-radius value (the profile is then
 unresolved); radii above it are clipped (counted in .n_clipped).
 """
@@ -34,7 +37,10 @@ def _interp_axis(x, grid):
 
 
 class FibreFraction:
-    def __init__(self, path=None):
+    def __init__(self, path=None, interp='log'):
+        if interp not in ('log', 'linear'):
+            raise ValueError("interp must be 'log' or 'linear'")
+        self.interp = interp
         from astropy.io import fits
         if path is None:
             from config import FIBRE_TABLE
@@ -48,6 +54,9 @@ class FibreFraction:
             self.ell = h['ELL'].data.astype(np.float64)
             self.sersic = h['SERSIC'].data.astype(np.float64)
             self.header = h[0].header
+        if self.interp == 'log':
+            self.F_edr = np.log10(self.F_edr)
+            self.F_ser = np.log10(self.F_ser)
         self.path = str(path)
         self.n_clipped = 0
 
@@ -82,6 +91,9 @@ class FibreFraction:
                 lo[s] = self._bilinear(self.F_ser[j], lrm[s], em[s])
                 hi[s] = self._bilinear(self.F_ser[j + 1], lrm[s], em[s])
             out[m] = (1 - wm) * lo + wm * hi
+        if self.interp == 'log':
+            ext = ~((t == 'PSF') | (t == 'DUP'))
+            out[ext] = 10.0 ** out[ext]
         return out
 
 
