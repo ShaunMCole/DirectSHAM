@@ -107,6 +107,12 @@ def parse_args():
         help=f"Number of redshift slices for SHAM (default: {N_ZBINS})",
     )
     p.add_argument(
+        "--checkpoint_tag", default=None,
+        help="Read the checkpoint with this filename suffix (as written by "
+             "make_checkpoint.py --trim rank/none). The mock filenames are not "
+             "tagged.",
+    )
+    p.add_argument(
         "--skip_randoms", action="store_true",
         help="Do not generate a new formock random catalogue even if one does "
              "not exist.  Normally you should not set this flag — make_mock.py "
@@ -461,6 +467,7 @@ def main():
         alpha=args.alpha,
         min_vpeak=args.min_vpeak,
         n_neigh_vpeak=args.n_neigh_vpeak,
+        checkpoint_tag=args.checkpoint_tag,
     )
 
     # -------------------------------------------------------------------------

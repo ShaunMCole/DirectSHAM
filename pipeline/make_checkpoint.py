@@ -14,6 +14,14 @@ python make_checkpoint.py --reg NS
 
 # Both regions, non-default scatter parametrisation:
 python make_checkpoint.py --reg NS --sig_lgv_ref 0.16 --sig_lgv_slope 0.30 --obs_seed 1
+
+# Trim by global rank instead of the default Vpeak(dist) curve: keep subhalos
+# with i1 <= margin * n_vis(dist) * V_sim, n_vis tabulated by
+# check_checkpoint_trim.py (column N_VIS_FAINT for BGS-FAINT mocks). The
+# checkpoint name gets a tag (default trim_<col>_x<margin>); pass the same
+# --checkpoint_tag to make_mock.py.
+python make_checkpoint.py --reg NS --trim rank --trim_table trim_S.fits \
+    --trim_col N_VIS_FAINT --trim_margin 1.2
 """
 
 import multiprocessing
@@ -75,6 +83,19 @@ def parse_args():
     p.add_argument('--alpha',         type=float, default=DEFAULT_ALPHA,
                    help=f'Correlated scatter parameter alpha_v (default: {DEFAULT_ALPHA})')
     p.add_argument('--plot',          action='store_true')
+    p.add_argument('--trim', choices=['poly', 'rank', 'none'], default='poly',
+                   help="distance trimming: poly = original Vpeak(dist) curve "
+                        "(default, as CWR); rank = keep i1 <= margin*n_vis(dist)*V_sim "
+                        "from --trim_table; none = keep all (very large output)")
+    p.add_argument('--trim_table', default=None,
+                   help='table from check_checkpoint_trim.py (columns DIST and --trim_col)')
+    p.add_argument('--trim_col', default='N_VIS_FAINT',
+                   help='number-density column of --trim_table [(Mpc/h)^-3]')
+    p.add_argument('--trim_margin', type=float, default=1.2,
+                   help='factor on the rank limit (default 1.2)')
+    p.add_argument('--checkpoint_tag', default=None,
+                   help='suffix for the checkpoint filename; default none for '
+                        '--trim poly, trimnone, or trim_<col>_x<margin>')
     return p.parse_args()
 
 
@@ -186,6 +207,11 @@ def write_checkpoint(subhalos_reg, reg, args, redshift, out_path, log):
         'SNAPZ':     redshift,
         'LBOX':      LBOX,
         'FRAC_BOX':  FRAC_BOX,
+        'TRIM':      args.trim,
+        'TRIMTAB':   str(args.trim_table) if args.trim == 'rank' else '',
+        'TRIMCOL':   args.trim_col if args.trim == 'rank' else '',
+        'TRIMMARG':  args.trim_margin if args.trim == 'rank' else 0.0,
+        'CKPTTAG':   args.checkpoint_tag or '',
     })
     out_path.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -214,6 +240,25 @@ def main():
     redshift = mc.redshift_table[args.snapshot_index]
     log.info(f'Snapshot {args.snapshot_index} → z={redshift}')
 
+    trim_rank_fn = None
+    if args.checkpoint_tag is None and args.trim != 'poly':
+        args.checkpoint_tag = ('trimnone' if args.trim == 'none' else
+                               f'trim_{args.trim_col}_x{args.trim_margin:.2f}')
+    if args.trim == 'rank':
+        if args.trim_table is None:
+            log.error('--trim rank needs --trim_table'); sys.exit(1)
+        tt = Table.read(args.trim_table)
+        d_tab = np.asarray(tt['DIST'], dtype=np.float64)
+        n_tab = np.asarray(tt[args.trim_col], dtype=np.float64)
+        o = np.argsort(d_tab); d_tab, n_tab = d_tab[o], n_tab[o]
+        v_sim = (4.0 * np.pi / 3.0) * (LBOX * FRAC_BOX)**3
+        scale = args.trim_margin * v_sim
+        trim_rank_fn = lambda d: scale * np.interp(d, d_tab, n_tab)
+        log.info(f'Rank trim: {args.trim_table} [{args.trim_col}] x{args.trim_margin}; '
+                 f'V_sim={v_sim:.4e}; rank limit {scale*n_tab[0]:.3e} at '
+                 f'{d_tab[0]:.0f} to {scale*n_tab[-1]:.3e} at {d_tab[-1]:.0f} Mpc/h')
+    log.info(f'trim={args.trim}  checkpoint_tag={args.checkpoint_tag}')
+
     regs = ['N', 'S'] if args.reg == 'NS' else [args.reg]
     out_paths = {}
     for reg in regs:
@@ -226,6 +271,7 @@ def main():
             n_neigh_vpeak=args.n_neigh_vpeak,
             f_colour=args.f_colour,
             alpha=args.alpha,
+            checkpoint_tag=args.checkpoint_tag,
         )
         out_paths[reg] = paths['subhalo_checkpoint']
         log.info(f'Output checkpoint ({reg}): {out_paths[reg]}')
@@ -273,6 +319,8 @@ def main():
         alpha_proxy=ALPHA_PROXY,
         colour_proxy=COLOUR_PROXY,
         scatter_seed=(args.seed_fcolour, args.obs_seed),
+        trim=args.trim,
+        trim_rank_fn=trim_rank_fn,
     )
 
     subhalos = mc.filter_table_staged(

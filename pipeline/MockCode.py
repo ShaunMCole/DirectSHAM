@@ -840,16 +840,35 @@ def _proxy_values(subhalos, name):
     return np.asarray(subhalos[name])
 
 
+def trim_poly_limit(dist):
+    """
+    The original (CWR) distance-dependent Vpeak trimming curve [km/s], dist in
+    Mpc/h. Piecewise: cubic below 1300 Mpc/h; above, a quadratic extension
+    matching value and slope at the join, rising more steeply.
+    """
+    dist = np.asarray(dist)
+    _d0, _v0, _slope0, _B = 1300.0, 545.5, 1.436, 0.01
+    orig = ((6.5e-07 * dist - 9.02e-04) * dist + 0.486) * dist + 10.0
+    return np.where(dist <= _d0, orig,
+                    _v0 + _slope0 * (dist - _d0) + _B * (dist - _d0)**2)
+
+
 def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
                       lgv_pivot=2.6, f_colour=0.0, seed_fcolour=42,
                       alpha_v=0.0, plot=False, nthreads=16,
                       alpha_proxy='Mpeak_Scale', colour_proxy='Mpeak_Scale',
-                      scatter_seed=None):
+                      scatter_seed=None, trim='poly', trim_rank_fn=None):
     """
     scatter_seed : int or sequence of ints passed to np.random.default_rng for
         the Vpeak-scatter deviates. Callers pass (seed_fcolour, obs_seed) so
         that a model is exactly reproducible while different observer seeds
         get independent scatter realisations. Default: seed_fcolour.
+    trim : distance-dependent trimming of subhalos that the SHAM cannot reach.
+        'poly'  — the original Vpeak(dist) curve (CWR default);
+        'rank'  — keep i1 < trim_rank_fn(dist), the global rank limit (e.g.
+                  margin * n_vis(dist) * V_sim from check_checkpoint_trim.py);
+        'none'  — keep everything (above min_Vpeak). Very large output.
+    Trimming never changes i1, which is computed before it.
     """
 
     nsub = len(subhalos)
@@ -1038,12 +1057,17 @@ def pre_sort_subhalos(subhalos, N_neigh=100, sig_lgv_ref=0.0, sig_lgv_slope=0.0,
     # ------------------------------------------------------------------
     start_time = time.time()
     dist  = subhalos['dist']
-    _d0, _v0, _slope0, _B = 1300.0, 545.5, 1.436, 0.01
-    orig  = ((6.5e-07 * dist - 9.02e-04) * dist + 0.486) * dist + 10.0
-    limit = np.where(dist <= _d0,
-                     orig,
-                     _v0 + _slope0 * (dist - _d0) + _B * (dist - _d0)**2)
-    mask  = subhalos['Vpeak'] > limit
+    if trim == 'poly':
+        mask = subhalos['Vpeak'] > trim_poly_limit(dist)
+    elif trim == 'rank':
+        if trim_rank_fn is None:
+            raise ValueError("trim='rank' needs trim_rank_fn")
+        mask = subhalos['i1'] <= trim_rank_fn(np.asarray(dist))
+    elif trim == 'none':
+        mask = np.ones(nsub, dtype=bool)
+    else:
+        raise ValueError(f"unknown trim={trim!r}")
+    log.info(f"Distance trimming ({trim}): keeping {np.count_nonzero(mask):,} of {nsub:,}")
     subhalos['keep'] = mask
     end_time = time.time()
     log.info(f"Distance trimming mask defined in {end_time - start_time:.1f}s")

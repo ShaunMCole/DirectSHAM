@@ -65,6 +65,7 @@ def make_paths(
     min_vpeak=None,
     n_neigh_vpeak=None,
     n_neigh_lum=None,
+    checkpoint_tag=None,
 ):
     """
     Construct all standard pipeline file paths for the given parameters.
@@ -99,6 +100,9 @@ def make_paths(
         Minimum Vpeak threshold. Defaults to MIN_VPEAK from config.
     n_neigh_vpeak : int, optional
         N_neigh_vpeak. Defaults to N_NEIGH_VPEAK from config.
+    checkpoint_tag : str, optional
+        Appended to the checkpoint filename (…_{tag}.fits) for checkpoints
+        trimmed other than by the default curve (make_checkpoint --trim).
 
     Returns
     -------
@@ -170,6 +174,10 @@ def make_paths(
                 min_vpeak=mvp,
                 n_neigh_vpeak=nnvp,
             )
+            if checkpoint_tag:
+                p = paths["subhalo_checkpoint"]
+                paths["subhalo_checkpoint"] = p.with_name(
+                    p.stem + f"_{checkpoint_tag}" + p.suffix)
 
         # --- mock catalogues (inside model dir) ---
         if reg is not None:

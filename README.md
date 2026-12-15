@@ -151,6 +151,7 @@ redshift-failure weight tables `wz_{N,S}.fits`.
 | `make_fibre_table.py` | login (shifter) | Fibre-flux fraction table (FIBERFLUX/FLUX vs Tractor profile), computed exactly as legacypipe DR9 does: run in `shifter --image=legacysurvey/legacypipe:DR9.6.7` |
 | `fibre_flux.py` | — | `FibreFraction` interpolates the table (reproduces catalogue FIBERFLUX_R to ≈ 0.1%); `rescale_radius` (fixed physical size); `add_vac_shapes` |
 | `check_fibre_flux.py` | login | Predicted vs catalogue FIBERFLUX_R, by MORPHTYPE |
+| `check_checkpoint_trim.py` | login | How deep a checkpoint must be: n_vis(z) for BRIGHT (zmax) and BRIGHT+FAINT (zfmax) by 1/Vmax (optionally BRIGHT from the fordata randoms), the global rank limit n_vis·V_sim, the lowest scattered Vpeak needed and the fraction the default trim curve removes, using an existing checkpoint where it is complete; writes the table for `make_checkpoint.py --trim rank` |
 | `clone_photometry.py` | — | Observed g, r, z, W1, fibre magnitude, fibre colour and FAINT selection for galaxies moved to a new redshift (differential K and e-corrections); own-redshift and ABSMAG-route tests |
 
 The FAINT mocks will use the same scheme as BRIGHT: narrow target **slices**
@@ -164,7 +165,7 @@ see the wiki page *BGS-FAINT*.
 | Script | Node | Description |
 |--------|------|-------------|
 | `make_random.py` | login | Constructs the fordata random catalogue using the Cole (2011) clone method with a ±Δz=0.03 redshift window and Metropolis–Hastings boundary correction |
-| `make_checkpoint.py` | compute | Reads Uchuu subhaloes in parallel, computes cosmological and redshift-space redshifts, computes FracZpeak, applies Vpeak-dependent scatter, recomputes FracZpeak on the post-scatter ordering, masks to survey footprint, and writes a checkpoint file (~35 min) |
+| `make_checkpoint.py` | compute | Reads Uchuu subhaloes in parallel, computes cosmological and redshift-space redshifts, computes FracZpeak, applies Vpeak-dependent scatter, recomputes FracZpeak on the post-scatter ordering, masks to survey footprint, and writes a checkpoint file (~35 min). Subhaloes the SHAM cannot reach are trimmed by distance: `--trim poly` (default, the CWR Vpeak(dist) curve), `--trim rank` (keep i1 ≤ margin·n_vis(dist)·V_sim from a `check_checkpoint_trim.py` table; the filename gets `--checkpoint_tag`, which `make_mock.py` must also be given) or `--trim none` |
 | `make_mock.py` | login | Runs shell-by-shell SHAM to match subhaloes to random catalogue galaxies, optionally with two-parameter colour matching via assembly history |
 | `split_ngcsgc.py` | login | Splits mock, data and random catalogues into NGC/SGC by galactic latitude; updates FSKY metadata correctly for each cap |
 | `inspect_mocks.py` | login | Diagnostic plots comparing mock and data distributions (sky, redshift, photometric, halo properties, jackknife dN/dz) |
