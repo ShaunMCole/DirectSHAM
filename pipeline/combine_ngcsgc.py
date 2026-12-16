@@ -9,7 +9,13 @@ Each output row carries two flag columns:
 
 The inputs are the NGC/SGC files, not mock_N/mock_S, because the NGC/SGC
 files are the ones that carry the propagated stellar masses and SFRs
-(propagate_stellar_masses.sh).  FSKY in the header is the sum of the two caps.
+(propagate_stellar_masses.sh).
+
+FSKY in the output header: for a mock it is the sum of the FSKY of the
+photometric-region files (mock_N + mock_S), because the FSKY in the mock
+NGC/SGC headers is not reliable (split_ngcsgc.py's vstack keeps only one of
+the N/S values and then splits it by galaxy count).  For the randoms it is
+the sum of the NGC and SGC values, which are correct.
 
 Outputs
 -------
@@ -32,6 +38,7 @@ from pathlib import Path
 import numpy as np
 from astropy.coordinates import SkyCoord
 from astropy.table import Table, vstack
+from astropy.io.fits import getheader
 import astropy.units as u
 from astropy.io.fits.verify import VerifyWarning
 
@@ -57,7 +64,8 @@ def cap(ra, dec):
     return np.where(b > 0, 'NGC', 'SGC')
 
 
-def combine(path_ngc, path_sgc, path_out, log, stage_meta):
+def combine(path_ngc, path_sgc, path_out, log, stage_meta, fsky_from=None):
+    """fsky_from: optional (path_N, path_S) whose header FSKY values are summed."""
     for p in (path_ngc, path_sgc):
         if not p.exists():
             log.error(f"Input file not found: {p}")
@@ -75,7 +83,13 @@ def combine(path_ngc, path_sgc, path_out, log, stage_meta):
         sys.exit(1)
 
     fsky = None
-    if 'FSKY' in ngc.meta and 'FSKY' in sgc.meta:
+    if fsky_from is not None:
+        if all(Path(p).exists() for p in fsky_from):
+            fsky = sum(float(getheader(str(p), 1)['FSKY']) for p in fsky_from)
+            log.info("FSKY from " + " + ".join(Path(p).name for p in fsky_from))
+        else:
+            log.warning(f"FSKY files not found ({fsky_from}); FSKY left out of the header")
+    elif 'FSKY' in ngc.meta and 'FSKY' in sgc.meta:
         fsky = ngc.meta['FSKY'] + sgc.meta['FSKY']
 
     n_ngc, n_sgc = len(ngc), len(sgc)
@@ -92,6 +106,7 @@ def combine(path_ngc, path_sgc, path_out, log, stage_meta):
         sys.exit(1)
 
     out.meta.pop('REG', None)
+    out.meta.pop('FSKY', None)
     if fsky is not None:
         out.meta['FSKY'] = fsky
     write_fits_meta(out.meta, stage_meta)
@@ -131,13 +146,17 @@ def main():
                 log, {"STAGE": "combine_ngcsgc"})
     elif args.lightcone:
         lc = make_lightcone_paths(**model)
+        lcdir = Path(lc["lightcone_dir"])
         combine(lc["mock_lightcone_NGC"], lc["mock_lightcone_SGC"],
-                Path(lc["lightcone_dir"]) / "mock_lightcone_combined.fits",
-                log, {"STAGE": "combine_ngcsgc"})
+                lcdir / "mock_lightcone_combined.fits",
+                log, {"STAGE": "combine_ngcsgc"},
+                fsky_from=(lcdir / "mock_lightcone_N.fits", lcdir / "mock_lightcone_S.fits"))
     else:
         combine(paths["mock_NGC"], paths["mock_SGC"],
                 Path(paths["model_dir"]) / "mock_combined.fits",
-                log, {"STAGE": "combine_ngcsgc"})
+                log, {"STAGE": "combine_ngcsgc"},
+                fsky_from=(Path(paths["model_dir"]) / "mock_N.fits",
+                           Path(paths["model_dir"]) / "mock_S.fits"))
 
 
 if __name__ == "__main__":
