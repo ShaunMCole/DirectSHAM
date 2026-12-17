@@ -346,12 +346,13 @@ def build_mock_catalogue(subhalos, randoms, subhalo_id, galaxy_id, args, log):
     RestGMR[sub_rows]  = randoms['REST_GMR_0P1'][gal_rows]
     TargetID[sub_rows] = randoms['TARGETID'][gal_rows]
 
-    # Recompute apparent magnitudes at the subhalo redshift.
+    # Recompute apparent magnitudes at the subhalo's real-space redshift Zu
+    # (until Dec 2026 this used the matched clone's redshift Zr instead).
     Sel      = ca.selection(args.reg)
     kcorr_r  = Desi_KCorrection_for(args.reg, 'R')
     kcorr_g  = Desi_KCorrection_for(args.reg, 'G')
 
-    z_gal      = randoms['Z'][gal_rows]
+    z_gal      = np.asarray(subhalos['Zu'][sub_rows], dtype=np.float64)
     DMOD       = 25.0 + 5.0 * np.log10(cosmo.luminosity_distance(z_gal).value)
 
     rmag[sub_rows] = (
@@ -599,6 +600,7 @@ def main():
     write_fits_meta(mock.meta, {
         "STAGE":      "make_mock",
         "REG":        args.reg,
+        "APPMAGZ":    "Z",          # rmag, gmag at the subhalo redshift (fixed Dec 2026)
         "OBS_SEED":   args.obs_seed,
         "SIGLGVREF":  args.sig_lgv_ref,
         "SIGLGVSLP":  args.sig_lgv_slope,

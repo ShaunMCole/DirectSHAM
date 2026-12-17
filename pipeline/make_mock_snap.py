@@ -213,18 +213,25 @@ def main():
             continue
         mock[col] = ran[col][gal_rows]
 
-    # Recompute apparent r magnitude at subhalo redshift
+    # Recompute apparent r and g magnitudes at the subhalo's real-space
+    # redshift, inverting the K+e-corrected ABSMAG_RP1/ABSMAG_GP1 (until
+    # Dec 2026 rmag lacked the evolution term and gmag was the clone's value).
     kcorr_r  = DESI_KCorrection(band='R', file='jmext', photsys=reg)
+    kcorr_g  = DESI_KCorrection(band='G', file='jmext', photsys=reg)
     rest_gmr = np.array(ran['REST_GMR_0P1'][gal_rows])
     absmag_r = np.array(ran['ABSMAG_RP1'][gal_rows])
-    z_sub    = np.array(mock['Z'])
-    kc       = kcorr_r.k(z_sub, rest_gmr)
-    dmod     = cosmo.distmod(z_sub).value
-    mock['rmag'] = (absmag_r + dmod + kc).astype(np.float32)
+    absmag_g = np.array(ran['ABSMAG_GP1'][gal_rows])
+    z_sub    = np.array(mock['Z'], dtype=np.float64)
+    dmod     = 25.0 + 5.0 * np.log10(cosmo.luminosity_distance(z_sub).value)
+    mock['rmag'] = (absmag_r + dmod + kcorr_r.k(z_sub, rest_gmr)
+                    - Sel['Qr'] * (z_sub - 0.1)).astype(np.float32)
+    mock['gmag'] = (absmag_g + dmod + kcorr_g.k(z_sub, rest_gmr)
+                    - Sel['Qg'] * (z_sub - 0.1)).astype(np.float32)
 
     # ── Write output ──────────────────────────────────────────────────────────
     meta = {
         'STAGE':     'make_mock_snap',
+        'APPMAGZ':   'Z',             # rmag, gmag at the subhalo redshift (fixed Dec 2026)
         'SNAP':      snapshot,
         'ZSNAP':     redshift_snap,
         'REG':       reg,
