@@ -23,6 +23,10 @@ python inspect_mocks.py --reg N --obs_seed 0 --photometric
 python inspect_mocks.py --reg N --obs_seed 0 \\
     --sky --redshift --photometric --halo
 
+# Check a release file (NGC+SGC combined), using its PHOTSYS=N part:
+python inspect_mocks.py --reg N --release --redshift --photometric --halo
+python inspect_mocks.py --reg N --release --lightcone --redshift --photometric
+
 # Paper-quality dN/dz with jackknife errors:
 python inspect_mocks.py --reg N --obs_seed 0 --jackknife
 
@@ -84,6 +88,12 @@ def parse_args():
     p.add_argument('--outdir', type=str, default=None,
                    help='Output directory for figures. Defaults to '
                         'DATA_DIR/diagnostics/seed{obs_seed}_sig_lgv{ref}_{slope}_{date}/')
+    p.add_argument('--release', action='store_true',
+                   help='Inspect the release file (BGS_BRIGHT_DR2_Uchuu_DirectSHAM_'
+                        '{cutsky,lightcone}_VERSION.fits), restricted to PHOTSYS=REG. '
+                        'Plots needing columns dropped from the release are skipped.')
+    p.add_argument('--version', default='v1',
+                   help='Release version for --release (default v1)')
     p.add_argument('--lightcone', action='store_true',
                    help='Inspect the lightcone mock (mock_lightcone_N/S.fits) '
                         'instead of the cut-sky mock (mock_N/S.fits).')
@@ -545,6 +555,8 @@ def plot_halo(mock, outdir, show, log):
     savefig(fig, outdir, 'vpeak_vs_absmag', show, log)
 
     # --- Vpeak vs distance ---
+    if 'dist' not in mock.colnames:
+        log.info("Skipping vpeak_vs_distance plots (dist column not present in mock)")
     dist_arr = np.linspace(0, 1600, 200)
     poly = ((6.5e-7 * dist_arr - 9.02e-4) * dist_arr + 0.486) * dist_arr + 10.0
     vpeak_cut_current = np.where(dist_arr > 1300.0, poly, 0.0)
@@ -559,11 +571,11 @@ def plot_halo(mock, outdir, show, log):
         _v0 + _slope0 * (dist_arr - _d0) + _B * (dist_arr - _d0)**2
     )
 
-    for yscale, ylim, suffix in [
+    for yscale, ylim, suffix in ([] if 'dist' not in mock.colnames else [
         ('linear', None,          'vpeak_vs_distance'),
         ('log',    (50, 20000),   'vpeak_vs_distance_log'),
         ('linear', (0, 2000),     'vpeak_vs_distance_zoom'),
-    ]:
+    ]):
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.scatter(mock['dist'], mock['Vpeak'], s=0.2, color='green',
                    marker='.', rasterized=True, zorder=1)
@@ -583,6 +595,23 @@ def plot_halo(mock, outdir, show, log):
         savefig(fig, outdir, suffix, show, log)
 
     # --- Mpeak_Scale vs colour ---
+    if 'Mpeak_Scale' not in mock.colnames:
+        log.info("Skipping mpeakscale_vs_colour plot (Mpeak_Scale column not present in mock)")
+    else:
+        _plot_mpeakscale_colour(mock, outdir, show, log)
+
+    # --- Vpeak vs ABSMAG_RP1 scatter ---
+    fig, ax = plt.subplots(figsize=(6, 5))
+    ax.scatter(mock['Vpeak'], mock['ABSMAG_RP1'], s=1, alpha=0.2, rasterized=True)
+    ax.axvline(200, ls='--', color='k')
+    ax.invert_yaxis()
+    ax.set_xlabel(r'$V_\mathrm{peak}$ [km/s]')
+    ax.set_ylabel(r'$M_r - 5\log h$')
+    plt.tight_layout()
+    savefig(fig, outdir, 'vpeak_vs_absmag_rp1', show, log)
+
+
+def _plot_mpeakscale_colour(mock, outdir, show, log):
     fig, ax = plt.subplots(figsize=(6, 5))
     col_mock = mock['ABSMAG_GP1'] - mock['ABSMAG_RP1']
     sc = ax.hexbin(mock['Mpeak_Scale'], col_mock,
@@ -601,16 +630,6 @@ def plot_halo(mock, outdir, show, log):
     plt.colorbar(sc, ax=ax, label=r'$Z_u$')
     plt.tight_layout()
     savefig(fig, outdir, 'mpeakscale_vs_colour', show, log)
-
-    # --- Vpeak vs ABSMAG_RP1 scatter ---
-    fig, ax = plt.subplots(figsize=(6, 5))
-    ax.scatter(mock['Vpeak'], mock['ABSMAG_RP1'], s=1, alpha=0.2, rasterized=True)
-    ax.axvline(200, ls='--', color='k')
-    ax.invert_yaxis()
-    ax.set_xlabel(r'$V_\mathrm{peak}$ [km/s]')
-    ax.set_ylabel(r'$M_r - 5\log h$')
-    plt.tight_layout()
-    savefig(fig, outdir, 'vpeak_vs_absmag_rp1', show, log)
 
 
 # =============================================================================
@@ -632,7 +651,7 @@ def main():
         plt.ion()
 
     log = setup_logging("inspect_mocks")
-    lc_tag = "_lightcone" if args.lightcone else ""
+    lc_tag = ("_lightcone" if args.lightcone else "") + (f"_release{args.version}" if args.release else "")
     log.info(f"reg={args.reg}  obs_seed={args.obs_seed}  "
              f"sig_lgv_ref={args.sig_lgv_ref}  sig_lgv_slope={args.sig_lgv_slope}  "
              f"f_colour={args.f_colour}  alpha={args.alpha}"
@@ -666,11 +685,19 @@ def main():
         mock_path = lc_paths['lightcone_dir'] / f"mock_lightcone_{args.reg}.fits"
     else:
         mock_path = paths[f"mock_{args.reg}"]
+    if args.release:
+        rdir  = lc_paths['lightcone_dir'] if args.lightcone else paths['model_dir']
+        rtype = 'lightcone' if args.lightcone else 'cutsky'
+        mock_path = Path(rdir) / f"BGS_BRIGHT_DR2_Uchuu_DirectSHAM_{rtype}_{args.version}.fits"
 
     # Load catalogues.
     import catalogue_analysis as ca
     log.info("=== Loading catalogues ===")
     mock    = load_catalogue(mock_path,                        "Mock",            log)
+    if args.release:
+        photsys = np.char.strip(np.asarray(mock['PHOTSYS']).astype(str))
+        mock = mock[photsys == args.reg]
+        log.info(f"Release file restricted to PHOTSYS={args.reg}: {len(mock):,} galaxies")
     ran     = load_catalogue(paths[f"formock_ran_{args.reg}"],"Formock randoms", log)
     ran_inp = load_catalogue(paths[f"fordata_ran_{args.reg}"],"Fordata randoms", log)
 
